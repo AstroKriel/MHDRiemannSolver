@@ -1,4 +1,4 @@
-# MHDRiemannSolver (Aegir; Norse god of the sea, presiding over its waves)
+# MHDRiemannSolver (`aegir`; god of the sea)
 
 An exact solver for the 1D ideal-MHD Riemann problem: given two constant states either side of an initial discontinuity, it root-finds the full 7-wave fan (a fast wave, a rotational discontinuity, and a slow wave on each side of a contact discontinuity) and returns each wave's propagation speed and the resolved state between it and its neighbour. Unlike the approximate Riemann solvers (HLLD, Roe, ...) used inside a CFD code's per-timestep flux update, this one is deliberately slow and exact: it's built for generating reference solutions to validate MHD codes against, not for use inside a simulation's main loop.
 
@@ -10,7 +10,7 @@ Here is the exact solution to the Ryu & Jones (1995) "2a" shock tube, one of the
   <img src="https://raw.githubusercontent.com/AstroKriel/MHDRiemannSolver/refs/heads/main/gallery/ryu_jones_2a.png" width="100%" />
 </div>
 
-## Getting setup
+## Getting set up
 
 Clone the repository and set up a development environment with [uv](https://docs.astral.sh/uv/):
 
@@ -77,7 +77,7 @@ snapshot = exact_solution.sample_snapshot(
 )
 ```
 
-## Run test suites
+## Running the test suite
 
 Run the suite of unit tests:
 
@@ -85,12 +85,12 @@ Run the suite of unit tests:
 uv run pytest
 ```
 
-## File structure
+## Project layout
 
 ```text
 MHDRiemannSolver/  # project root
 ├── src/
-│   └── aegir/  # package root (named after Aegir, Norse sea god)
+│   └── aegir/  # package root
 │       ├── __init__.py
 │       ├── py.typed  # marker for type checkers (PEP 561)
 │       ├── mhd_state.py  # primitive state, wave speeds, conserved/flux conversions
