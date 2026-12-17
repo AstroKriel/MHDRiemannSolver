@@ -254,7 +254,7 @@ def plot_wave_grid(
     figure, axes = mpl_plot.subplots(
         2,
         4,
-        figsize=(15, 10),
+        figsize=(17, 10),
         sharex=True,
     )
     for axis, profile_evolution in zip(axes.flatten(), profile_evolutions):
@@ -285,13 +285,13 @@ def plot_wave_grid(
             transform=axis.transAxes,
             horizontalalignment="center",
             verticalalignment="top",
-            fontsize=18,
+            fontsize=16,
         )
     for column_index in range(axes.shape[1]):
         axes[-1, column_index].set_xlabel(r"$x_0 - x_{\mathrm{discontinuity}}$")
-    figure.tight_layout(
-        h_pad=1.0,
-        w_pad=1.0,
+    figure.subplots_adjust(
+        wspace=0.05,
+        hspace=0.05,
     )
     return figure
 
