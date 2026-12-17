@@ -19,7 +19,7 @@ from aegir import validate_inputs
 ##
 
 
-class TestEnsureFinite(unittest.TestCase):
+class TestEnsureFinite_ScalarValues(unittest.TestCase):
 
     def test_finite_value_passes(
         self,
@@ -40,7 +40,7 @@ class TestEnsureFinite(unittest.TestCase):
                 )
 
 
-class TestEnsureGreaterThan(unittest.TestCase):
+class TestEnsureGreaterThan_LowerBound(unittest.TestCase):
 
     def test_value_above_bound_passes(
         self,
@@ -63,7 +63,7 @@ class TestEnsureGreaterThan(unittest.TestCase):
                 )
 
 
-class TestEnsureAllFinite(unittest.TestCase):
+class TestEnsureAllFinite_ArrayEntries(unittest.TestCase):
 
     def test_finite_array_passes(
         self,
