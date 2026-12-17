@@ -77,7 +77,7 @@ MHDRiemannSolver/  # project root
 │       ├── rankine_hugoniot.py  # jump-condition residual, used to validate wave relations
 │       ├── rotational_discontinuity.py  # Alfven discontinuity relation
 │       ├── solve_shock.py  # MHD shock jump-condition solver
-│       ├── solve_rarefaction.py  # MHD rarefaction ODE solver
+│       ├── solve_rarefaction.py  # fast/slow eigenvectors and the rarefaction ODE solver
 │       ├── validate_inputs.py  # `ensure_*` checks for user inputs
 │       ├── exact_solution.py  # coupled 7-wave root-find; the main entry point
 │       └── reference_problems.py  # published test problems, ready to solve

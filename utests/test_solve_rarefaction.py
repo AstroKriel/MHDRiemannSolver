@@ -7,6 +7,9 @@
 ## stdlib
 import unittest
 
+## third-party
+import numpy
+
 ## local
 from aegir import (
     mhd_state,
@@ -36,77 +39,176 @@ _STRONG_SLOW_RAREFACTION_UPSTREAM_PRIMITIVE_STATE = mhd_state.PrimitiveState(
 )
 _STRONG_SLOW_RAREFACTION_MAGNETIC_FIELD_NORMAL = 0.3
 _STRONG_SLOW_RAREFACTION_PRESSURE_DOWNSTREAM = 0.5
+_WEAK_TRANSVERSE_FIELD_PRIMITIVE_STATE = mhd_state.PrimitiveState(
+    density=1.0,
+    velocity_normal=0.0,
+    velocity_transverse_1=0.0,
+    velocity_transverse_2=0.0,
+    magnetic_field_transverse_1=1e-6,
+    magnetic_field_transverse_2=0.0,
+    pressure=0.3,
+)
+_FAST_FLOOR_UPSTREAM_PRIMITIVE_STATE = mhd_state.PrimitiveState(
+    density=1.0,
+    velocity_normal=0.0,
+    velocity_transverse_1=0.0,
+    velocity_transverse_2=0.0,
+    magnetic_field_transverse_1=1.5,
+    magnetic_field_transverse_2=0.45,
+    pressure=1.0,
+)
+_FAST_FLOOR_MAGNETIC_FIELD_NORMAL = 1.0
+_JACOBIAN_STEP = 1e-6
+
+##
+## === HELPERS
+##
+
+
+def _compute_primitive_flux_jacobian(
+    *,
+    primitive_state: mhd_state.PrimitiveState,
+    magnetic_field_normal: float,
+    gamma: float,
+) -> numpy.ndarray:
+    """Return the primitive flux Jacobian of `primitive_state`, by central differences of `compute_flux`."""
+    primitive_vector = numpy.array(
+        [
+            primitive_state.density,
+            primitive_state.velocity_normal,
+            primitive_state.velocity_transverse_1,
+            primitive_state.velocity_transverse_2,
+            primitive_state.magnetic_field_transverse_1,
+            primitive_state.magnetic_field_transverse_2,
+            primitive_state.pressure,
+        ],
+    )
+    flux_jacobian = numpy.zeros((7, 7))
+    conserved_jacobian = numpy.zeros((7, 7))
+    for column in range(7):
+        perturbation = numpy.zeros(7)
+        perturbation[column] = _JACOBIAN_STEP * max(abs(primitive_vector[column]), 1.0)
+        forward_primitive_state = mhd_state.PrimitiveState(*(primitive_vector + perturbation))
+        backward_primitive_state = mhd_state.PrimitiveState(*(primitive_vector - perturbation))
+        flux_jacobian[:, column] = (
+            mhd_state.compute_flux(
+                primitive_state=forward_primitive_state,
+                magnetic_field_normal=magnetic_field_normal,
+                gamma=gamma,
+            ) - mhd_state.compute_flux(
+                primitive_state=backward_primitive_state,
+                magnetic_field_normal=magnetic_field_normal,
+                gamma=gamma,
+            )
+        ) / (2.0 * perturbation[column])
+        conserved_jacobian[:, column] = (
+            mhd_state.compute_conserved_vector(
+                primitive_state=forward_primitive_state,
+                magnetic_field_normal=magnetic_field_normal,
+                gamma=gamma,
+            ) - mhd_state.compute_conserved_vector(
+                primitive_state=backward_primitive_state,
+                magnetic_field_normal=magnetic_field_normal,
+                gamma=gamma,
+            )
+        ) / (2.0 * perturbation[column])
+    return numpy.linalg.solve(conserved_jacobian, flux_jacobian)
+
 
 ##
 ## === TEST SUITE
 ##
 
 
-class TestEigensystem_MatchesAnalyticWaveSpeeds(unittest.TestCase):
+class TestPrimitiveEigenvector_SolvesEigenproblem(unittest.TestCase):
 
-    def test_eigenvalues_match_fast_slow_alfven_entropy_speeds(
+    def _assert_solves_eigenproblem(
+        self,
+        *,
+        primitive_state: mhd_state.PrimitiveState,
+        magnetic_field_normal: float,
+    ) -> None:
+        flux_jacobian = _compute_primitive_flux_jacobian(
+            primitive_state=primitive_state,
+            magnetic_field_normal=magnetic_field_normal,
+            gamma=_GAMMA,
+        )
+        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
+            primitive_state=primitive_state,
+            magnetic_field_normal=magnetic_field_normal,
+            gamma=_GAMMA,
+        )
+        for wave_family in mhd_state.WaveFamilies:
+            for wave_speed_sign in (-1.0, 1.0):
+                with self.subTest(
+                        wave_family=wave_family,
+                        wave_speed_sign=wave_speed_sign,
+                ):
+                    eigenvector = solve_rarefaction.compute_primitive_eigenvector(
+                        primitive_state=primitive_state,
+                        magnetic_field_normal=magnetic_field_normal,
+                        gamma=_GAMMA,
+                        wave_family=wave_family,
+                        wave_speed_sign=wave_speed_sign,
+                        transverse_direction=solve_rarefaction.compute_transverse_direction(
+                            primitive_state=primitive_state,
+                        ),
+                    )
+                    eigenvalue = (
+                        primitive_state.velocity_normal +
+                        wave_speed_sign * magnetosonic_speeds.get_speed(wave_family=wave_family)
+                    )
+                    residual = flux_jacobian @ eigenvector - eigenvalue * eigenvector
+                    self.assertLess(
+                        float(numpy.linalg.norm(residual) / numpy.linalg.norm(eigenvector)),
+                        1e-6,
+                    )
+
+    def test_ryu_jones_2a_left_primitive_state(
         self,
     ) -> None:
         """
-        The eigenvalues of the numerical primitive Jacobian must reproduce the 7 MHD characteristic speeds;
-        a `compute_flux` bug can shift `v_0 +/- c_fast` and `v_0 +/- c_slow` without breaking any jump
-        condition.
+        The analytic eigenvectors must solve the eigenproblem of the flux Jacobian built from
+        `compute_flux`; a `compute_flux` bug shows up here even when every jump condition holds.
         """
-        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-            primitive_state=_LEFT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
-        c_alfven = mhd_state.compute_alfven_speed(
+        self._assert_solves_eigenproblem(
             primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
         )
-        expected = sorted(
-            [
-                _LEFT_PRIMITIVE_STATE.velocity_normal - magnetosonic_speeds.c_fast,
-                _LEFT_PRIMITIVE_STATE.velocity_normal - c_alfven,
-                _LEFT_PRIMITIVE_STATE.velocity_normal - magnetosonic_speeds.c_slow,
-                _LEFT_PRIMITIVE_STATE.velocity_normal,
-                _LEFT_PRIMITIVE_STATE.velocity_normal + magnetosonic_speeds.c_slow,
-                _LEFT_PRIMITIVE_STATE.velocity_normal + c_alfven,
-                _LEFT_PRIMITIVE_STATE.velocity_normal + magnetosonic_speeds.c_fast,
-            ],
-        )
-        primitive_eigensystem = solve_rarefaction._compute_primitive_eigensystem(
-            primitive_state=_LEFT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
-        for expected_value, got_value in zip(expected, sorted(primitive_eigensystem.eigenvalues)):
-            self.assertAlmostEqual(
-                got_value,
-                expected_value,
-                places=6,
-            )
 
-
-class TestEigensystem_IsentropicConsistency(unittest.TestCase):
-
-    def test_fast_family_density_component_matches_isentropic_slope(
+    def test_weak_transverse_field_past_alfven_crossing(
         self,
     ) -> None:
-        """A fast eigenvector must follow the isentrope `d(rho)/dp = rho / (gamma * p)`."""
-        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-            primitive_state=_LEFT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
+        """Where `c_fast` nears `c_alfven` the eigenvectors must stay finite and solve the eigenproblem."""
+        self._assert_solves_eigenproblem(
+            primitive_state=_WEAK_TRANSVERSE_FIELD_PRIMITIVE_STATE,
+            magnetic_field_normal=_FAST_FLOOR_MAGNETIC_FIELD_NORMAL,
         )
-        direction = solve_rarefaction._select_rarefaction_direction(
-            primitive_state=_LEFT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-            target_eigenvalue=_LEFT_PRIMITIVE_STATE.velocity_normal - magnetosonic_speeds.c_fast,
-        )
-        self.assertAlmostEqual(
-            direction[0],
-            _LEFT_PRIMITIVE_STATE.density / (_GAMMA * _LEFT_PRIMITIVE_STATE.pressure),
-            places=6,
-        )
+
+
+class TestPrimitiveEigenvector_IsentropicConsistency(unittest.TestCase):
+
+    def test_density_component_matches_isentropic_slope(
+        self,
+    ) -> None:
+        """Fast and slow eigenvectors must follow the isentrope `d(rho)/dp = rho / (gamma * p)`."""
+        for wave_family in mhd_state.WaveFamilies:
+            with self.subTest(wave_family=wave_family):
+                eigenvector = solve_rarefaction.compute_primitive_eigenvector(
+                    primitive_state=_LEFT_PRIMITIVE_STATE,
+                    magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
+                    gamma=_GAMMA,
+                    wave_family=wave_family,
+                    wave_speed_sign=-1.0,
+                    transverse_direction=solve_rarefaction.compute_transverse_direction(
+                        primitive_state=_LEFT_PRIMITIVE_STATE,
+                    ),
+                )
+                self.assertAlmostEqual(
+                    eigenvector[0] / eigenvector[6],
+                    _LEFT_PRIMITIVE_STATE.density / (_GAMMA * _LEFT_PRIMITIVE_STATE.pressure),
+                    places=12,
+                )
 
 
 class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
@@ -230,6 +332,46 @@ class TestSolveRarefaction_StrongWave(unittest.TestCase):
             upstream_primitive_state.velocity_normal - upstream_magnetosonic_speeds.c_slow,
             downstream_primitive_state.velocity_normal - downstream_magnetosonic_speeds.c_slow,
         )
+
+
+class TestSolveRarefaction_FastPressureFloor(unittest.TestCase):
+
+    def test_pressure_above_floor_keeps_field_direction(
+        self,
+    ) -> None:
+        upstream_primitive_state = _FAST_FLOOR_UPSTREAM_PRIMITIVE_STATE
+        downstream_primitive_state = solve_rarefaction.solve_rarefaction(
+            upstream_primitive_state=upstream_primitive_state,
+            magnetic_field_normal=_FAST_FLOOR_MAGNETIC_FIELD_NORMAL,
+            gamma=_GAMMA,
+            pressure_downstream=0.5,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            wave_speed_sign=-1.0,
+        )
+        self.assertAlmostEqual(
+            downstream_primitive_state.magnetic_field_transverse_2 /
+            downstream_primitive_state.magnetic_field_transverse_1,
+            upstream_primitive_state.magnetic_field_transverse_2 /
+            upstream_primitive_state.magnetic_field_transverse_1,
+            places=8,
+        )
+
+    def test_pressure_below_floor_raises(
+        self,
+    ) -> None:
+        """
+        Once `c_alfven` exceeds the sound speed, a fast rarefaction lowers the transverse field rather than
+        the pressure, so the pressure cannot fall below where that field reaches zero.
+        """
+        with self.assertRaises(ValueError):
+            solve_rarefaction.solve_rarefaction(
+                upstream_primitive_state=_FAST_FLOOR_UPSTREAM_PRIMITIVE_STATE,
+                magnetic_field_normal=_FAST_FLOOR_MAGNETIC_FIELD_NORMAL,
+                gamma=_GAMMA,
+                pressure_downstream=0.1,
+                wave_family=mhd_state.WaveFamilies.Fast,
+                wave_speed_sign=-1.0,
+            )
 
 
 ##

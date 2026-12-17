@@ -680,11 +680,14 @@ def solve_riemann_problem(
             riemann_params=_RiemannParams.from_params_vector(params_vector=params_vector),
         )
 
-    contact_residual_root = scipy_root(
-        fun=compute_contact_residual_from_vector,
-        x0=_compute_params_vector(riemann_params=initial_guess),
-        method="hybr",
-    )
+    try:
+        contact_residual_root = scipy_root(
+            fun=compute_contact_residual_from_vector,
+            x0=_compute_params_vector(riemann_params=initial_guess),
+            method="hybr",
+        )
+    except ValueError as error:
+        raise RuntimeError("riemann-problem root-find tried a pressure no rarefaction reaches.") from error
     if not contact_residual_root.success:
         scipy_message = contact_residual_root.message.rstrip(".")
         raise RuntimeError(f"riemann-problem root-find did not converge: {scipy_message}.")
