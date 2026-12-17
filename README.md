@@ -41,33 +41,29 @@ import numpy
 from aegir import exact_solution
 from aegir.mhd_state import PrimitiveState
 
-left_primitive_state = PrimitiveState(
-    density=1.08,
-    velocity_normal=1.2,
-    velocity_transverse_1=0.01,
-    velocity_transverse_2=0.5,
-    magnetic_field_transverse_1=1.0155412503859613,
-    magnetic_field_transverse_2=0.5641895835477562,
-    pressure=0.95,
+riemann_problem = exact_solution.RiemannProblem(
+    left_primitive_state=PrimitiveState(
+        density=1.08,
+        velocity_normal=1.2,
+        velocity_transverse_1=0.01,
+        velocity_transverse_2=0.5,
+        magnetic_field_transverse_1=1.0155412503859613,
+        magnetic_field_transverse_2=0.5641895835477562,
+        pressure=0.95,
+    ),
+    right_primitive_state=PrimitiveState(
+        density=1.0,
+        velocity_normal=0.0,
+        velocity_transverse_1=0.0,
+        velocity_transverse_2=0.0,
+        magnetic_field_transverse_1=1.1283791670955125,
+        magnetic_field_transverse_2=0.5641895835477562,
+        pressure=1.0,
+    ),
+    magnetic_field_normal=0.5641895835477562,
+    gamma=5.0 / 3.0,
 )
-right_primitive_state = PrimitiveState(
-    density=1.0,
-    velocity_normal=0.0,
-    velocity_transverse_1=0.0,
-    velocity_transverse_2=0.0,
-    magnetic_field_transverse_1=1.1283791670955125,
-    magnetic_field_transverse_2=0.5641895835477562,
-    pressure=1.0,
-)
-magnetic_field_normal = 0.5641895835477562
-gamma = 5.0 / 3.0
-
-riemann_solution = exact_solution.solve_riemann_problem(
-    left_primitive_state=left_primitive_state,
-    right_primitive_state=right_primitive_state,
-    magnetic_field_normal=magnetic_field_normal,
-    gamma=gamma,
-)
+riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=riemann_problem)
 positions = numpy.linspace(0.0, 1.0, 2001)
 snapshot = exact_solution.sample_snapshot(
     riemann_solution=riemann_solution,

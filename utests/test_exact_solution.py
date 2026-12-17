@@ -18,26 +18,28 @@ from aegir import exact_solution, mhd_state
 ## === CONSTANTS
 ##
 
-_LEFT_PRIMITIVE_STATE = mhd_state.PrimitiveState(
-    density=1.08,
-    velocity_normal=1.2,
-    velocity_transverse_1=0.01,
-    velocity_transverse_2=0.5,
-    magnetic_field_transverse_1=1.0155412503859613,
-    magnetic_field_transverse_2=0.5641895835477562,
-    pressure=0.95,
+_RYU_JONES_2A_PROBLEM = exact_solution.RiemannProblem(
+    left_primitive_state=mhd_state.PrimitiveState(
+        density=1.08,
+        velocity_normal=1.2,
+        velocity_transverse_1=0.01,
+        velocity_transverse_2=0.5,
+        magnetic_field_transverse_1=1.0155412503859613,
+        magnetic_field_transverse_2=0.5641895835477562,
+        pressure=0.95,
+    ),
+    right_primitive_state=mhd_state.PrimitiveState(
+        density=1.0,
+        velocity_normal=0.0,
+        velocity_transverse_1=0.0,
+        velocity_transverse_2=0.0,
+        magnetic_field_transverse_1=1.1283791670955125,
+        magnetic_field_transverse_2=0.5641895835477562,
+        pressure=1.0,
+    ),
+    magnetic_field_normal=0.5641895835477562,
+    gamma=5.0 / 3.0,
 )
-_RIGHT_PRIMITIVE_STATE = mhd_state.PrimitiveState(
-    density=1.0,
-    velocity_normal=0.0,
-    velocity_transverse_1=0.0,
-    velocity_transverse_2=0.0,
-    magnetic_field_transverse_1=1.1283791670955125,
-    magnetic_field_transverse_2=0.5641895835477562,
-    pressure=1.0,
-)
-_MAGNETIC_FIELD_NORMAL = 0.5641895835477562
-_GAMMA = 5.0 / 3.0
 
 ##
 ## === TEST SUITE
@@ -55,12 +57,7 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
     def test_region_densities_match_ryu_jones_1995(
         self,
     ):
-        riemann_solution = exact_solution.solve_riemann_problem(
-            left_primitive_state=_LEFT_PRIMITIVE_STATE,
-            right_primitive_state=_RIGHT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         self.assertAlmostEqual(riemann_solution.left_fast_wave.primitive_state.density, 1.4903, places=3)
         self.assertAlmostEqual(
             riemann_solution.left_rotation_discontinuity.primitive_state.density,
@@ -79,12 +76,7 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
     def test_rotational_discontinuities_preserve_density(
         self,
     ):
-        riemann_solution = exact_solution.solve_riemann_problem(
-            left_primitive_state=_LEFT_PRIMITIVE_STATE,
-            right_primitive_state=_RIGHT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         self.assertAlmostEqual(
             riemann_solution.left_fast_wave.primitive_state.density,
             riemann_solution.left_rotation_discontinuity.primitive_state.density,
@@ -99,12 +91,7 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
     def test_contact_matches_pressure_and_velocity_not_density(
         self,
     ):
-        riemann_solution = exact_solution.solve_riemann_problem(
-            left_primitive_state=_LEFT_PRIMITIVE_STATE,
-            right_primitive_state=_RIGHT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         self.assertAlmostEqual(
             riemann_solution.left_slow_wave.primitive_state.pressure,
             riemann_solution.contact.primitive_state.pressure,
@@ -129,12 +116,7 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
         Ryu-Jones 2a regression test (`compute_error` in `test_nr_rj2a_cpu.py`),
         sourced independently of this solver.
         """
-        riemann_solution = exact_solution.solve_riemann_problem(
-            left_primitive_state=_LEFT_PRIMITIVE_STATE,
-            right_primitive_state=_RIGHT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         expected_left_fast_wave = 1.2 - 2.3305 / 1.08
         expected_left_rotation_discontinuity = 0.60588 - 1.0 / math.sqrt(math.pi * 1.4903)
         expected_left_slow_wave = 0.60588 - 0.51594 / 1.4903
@@ -184,17 +166,12 @@ class TestSampleSnapshot_ReturnsCorrectRegion(unittest.TestCase):
     def test_sample_snapshot_returns_expected_region_at_sample_points(
         self,
     ):
-        riemann_solution = exact_solution.solve_riemann_problem(
-            left_primitive_state=_LEFT_PRIMITIVE_STATE,
-            right_primitive_state=_RIGHT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         time = 0.2
         discontinuity_position = 0.5
         sample_positions = numpy.array([0.0, 0.4, 0.58, 0.62, 0.69, 1.0])
         expected_regions = [
-            riemann_solution.left_primitive_state,
+            riemann_solution.riemann_problem.left_primitive_state,
             riemann_solution.left_fast_wave.primitive_state,
             riemann_solution.left_slow_wave.primitive_state,
             riemann_solution.contact.primitive_state,

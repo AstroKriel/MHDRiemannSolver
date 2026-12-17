@@ -51,19 +51,27 @@ class _ShockParams:
         )
 
 
+@dataclass(frozen=True)
+class ShockSolution:
+    """The state behind a shock and the speed the shock moves at."""
+
+    downstream_primitive_state: mhd_state.PrimitiveState
+    shock_speed: float
+
+
 ##
 ## === DOWNSTREAM STATE FROM A MASS FLUX
 ##
 
 
-def _build_shock_downstream_candidate(
+def _build_candidate_shock_solution(
     *,
     upstream_primitive_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     mass_flux: float,
     density_downstream: float,
     pressure_downstream: float,
-) -> tuple[mhd_state.PrimitiveState, float]:
+) -> ShockSolution:
     """
     Build the candidate downstream state and shock speed implied by a mass flux
     and downstream density, using the algebraic tangential-momentum and
@@ -98,7 +106,10 @@ def _build_shock_downstream_candidate(
         magnetic_field_transverse_2=magnetic_field_transverse_2_downstream,
         pressure=pressure_downstream,
     )
-    return downstream_primitive_state, shock_speed
+    return ShockSolution(
+        downstream_primitive_state=downstream_primitive_state,
+        shock_speed=shock_speed,
+    )
 
 
 ##
@@ -124,7 +135,7 @@ def solve_shock(
     gamma: float,
     pressure_downstream: float,
     initial_relative_speed_guess: float,
-) -> tuple[mhd_state.PrimitiveState, float]:
+) -> ShockSolution:
     """
     Solve the MHD shock jump conditions for the downstream state, root-finding
     the mass flux and downstream density that satisfy normal-momentum and
@@ -151,7 +162,7 @@ def solve_shock(
         params_vector: _ShockParamsVector,
     ) -> NDArray[Any]:
         shock_params = _ShockParams.from_params_vector(params_vector=params_vector)
-        downstream_primitive_state, shock_speed = _build_shock_downstream_candidate(
+        candidate_shock_solution = _build_candidate_shock_solution(
             upstream_primitive_state=upstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             mass_flux=shock_params.mass_flux,
@@ -160,10 +171,10 @@ def solve_shock(
         )
         jump_residual = rankine_hugoniot.compute_jump_residual(
             upstream_primitive_state=upstream_primitive_state,
-            downstream_primitive_state=downstream_primitive_state,
+            downstream_primitive_state=candidate_shock_solution.downstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
-            shock_speed=shock_speed,
+            shock_speed=candidate_shock_solution.shock_speed,
         )
         return numpy.array([jump_residual[1], jump_residual[6]])
 
@@ -175,7 +186,7 @@ def solve_shock(
     if not shock_jump_root.success:
         raise RuntimeError(f"shock jump-condition root-find did not converge: {shock_jump_root.message}.")
     shock_params = _ShockParams.from_params_vector(params_vector=shock_jump_root.x)
-    return _build_shock_downstream_candidate(
+    return _build_candidate_shock_solution(
         upstream_primitive_state=upstream_primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         mass_flux=shock_params.mass_flux,

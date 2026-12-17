@@ -47,31 +47,31 @@ class ProfileEvolution:
 ## field, and the equation of state.
 ##
 
-MAGNETIC_FIELD_NORMAL = 0.5641895835477562
-GAMMA = 5.0 / 3.0
 
-
-def build_ryu_jones_2a_primitive_states() -> tuple[mhd_state.PrimitiveState, mhd_state.PrimitiveState]:
-    """Return `(left_primitive_state, right_primitive_state)` for the Ryu & Jones (1995), ApJ 442, 228, "2a" shock tube."""
-    left_primitive_state = mhd_state.PrimitiveState(
-        density=1.08,
-        velocity_normal=1.2,
-        velocity_transverse_1=0.01,
-        velocity_transverse_2=0.5,
-        magnetic_field_transverse_1=1.0155412503859613,
-        magnetic_field_transverse_2=0.5641895835477562,
-        pressure=0.95,
+def build_ryu_jones_2a_problem() -> exact_solution.RiemannProblem:
+    """Return the Ryu & Jones (1995), ApJ 442, 228, "2a" shock tube."""
+    return exact_solution.RiemannProblem(
+        left_primitive_state=mhd_state.PrimitiveState(
+            density=1.08,
+            velocity_normal=1.2,
+            velocity_transverse_1=0.01,
+            velocity_transverse_2=0.5,
+            magnetic_field_transverse_1=1.0155412503859613,
+            magnetic_field_transverse_2=0.5641895835477562,
+            pressure=0.95,
+        ),
+        right_primitive_state=mhd_state.PrimitiveState(
+            density=1.0,
+            velocity_normal=0.0,
+            velocity_transverse_1=0.0,
+            velocity_transverse_2=0.0,
+            magnetic_field_transverse_1=1.1283791670955125,
+            magnetic_field_transverse_2=0.5641895835477562,
+            pressure=1.0,
+        ),
+        magnetic_field_normal=0.5641895835477562,
+        gamma=5.0 / 3.0,
     )
-    right_primitive_state = mhd_state.PrimitiveState(
-        density=1.0,
-        velocity_normal=0.0,
-        velocity_transverse_1=0.0,
-        velocity_transverse_2=0.0,
-        magnetic_field_transverse_1=1.1283791670955125,
-        magnetic_field_transverse_2=0.5641895835477562,
-        pressure=1.0,
-    )
-    return left_primitive_state, right_primitive_state
 
 
 ##
@@ -109,6 +109,7 @@ COLORMAP_NAME = "viridis"
 
 def extract_profile_evolutions(
     *,
+    riemann_problem: exact_solution.RiemannProblem,
     snapshots_by_time: list[list[mhd_state.PrimitiveState]],
 ) -> list[ProfileEvolution]:
     """Return one `ProfileEvolution` per quantity, each holding its values at every snapshot in `snapshots_by_time`."""
@@ -170,8 +171,8 @@ def extract_profile_evolutions(
                     [
                         mhd_state.compute_total_energy(
                             primitive_state=_snapshot_primitive_state,
-                            magnetic_field_normal=MAGNETIC_FIELD_NORMAL,
-                            gamma=GAMMA,
+                            magnetic_field_normal=riemann_problem.magnetic_field_normal,
+                            gamma=riemann_problem.gamma,
                         ) for _snapshot_primitive_state in _snapshot
                     ],
                 ) for _snapshot in snapshots_by_time
@@ -219,7 +220,10 @@ def sample_profile_evolutions(
             discontinuity_position=DISCONTINUITY_POSITION,
         ) for _time in times
     ]
-    return extract_profile_evolutions(snapshots_by_time=snapshots_by_time)
+    return extract_profile_evolutions(
+        riemann_problem=riemann_solution.riemann_problem,
+        snapshots_by_time=snapshots_by_time,
+    )
 
 
 ##
@@ -298,15 +302,9 @@ def plot_wave_grid(
 
 
 def main():
-    left_primitive_state, right_primitive_state = build_ryu_jones_2a_primitive_states()
-
+    riemann_problem = build_ryu_jones_2a_problem()
     print("Solving the Riemann problem...")
-    riemann_solution = exact_solution.solve_riemann_problem(
-        left_primitive_state=left_primitive_state,
-        right_primitive_state=right_primitive_state,
-        magnetic_field_normal=MAGNETIC_FIELD_NORMAL,
-        gamma=GAMMA,
-    )
+    riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=riemann_problem)
     print("Sampling every quantity at each time...")
     positions = numpy.linspace(0.0, 1.0, NUM_POSITIONS)
     times = numpy.linspace(TIME_MIN, TIME_MAX, NUM_TIMES)

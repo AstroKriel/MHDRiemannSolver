@@ -60,6 +60,25 @@ class PrimitiveState:
         )
 
 
+@dataclass(frozen=True)
+class MagnetosonicSpeeds:
+    """The fast and slow magnetosonic speeds of one primitive state."""
+
+    c_fast: float
+    c_slow: float
+
+    def get_speed(
+        self,
+        *,
+        wave_family: WaveFamilies,
+    ) -> float:
+        """Return the speed of `wave_family`."""
+        if wave_family == WaveFamilies.Fast:
+            return self.c_fast
+        else:
+            return self.c_slow
+
+
 ##
 ## === WAVE SPEEDS
 ##
@@ -83,16 +102,13 @@ def compute_alfven_speed(
     return float(numpy.abs(magnetic_field_normal) / numpy.sqrt(primitive_state.density))
 
 
-def compute_fast_slow_speeds(
+def compute_magnetosonic_speeds(
     *,
     primitive_state: PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
-) -> tuple[float, float]:
-    """
-    Return `(c_fast, c_slow)`, the fast/slow magnetosonic speeds normal to
-    `magnetic_field_normal`.
-    """
+) -> MagnetosonicSpeeds:
+    """Return the fast and slow magnetosonic speeds of `primitive_state` along `magnetic_field_normal`."""
     c_sound_squared = gamma * primitive_state.pressure / primitive_state.density
     c_alfven_squared = (
         magnetic_field_normal**2 + primitive_state.magnetic_field_transverse_1**2 +
@@ -113,7 +129,10 @@ def compute_fast_slow_speeds(
             0.0,
         ),
     )
-    return float(c_fast), float(c_slow)
+    return MagnetosonicSpeeds(
+        c_fast=float(c_fast),
+        c_slow=float(c_slow),
+    )
 
 
 ##

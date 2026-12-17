@@ -5,6 +5,7 @@
 ##
 
 ## stdlib
+from dataclasses import dataclass
 from typing import (
     Any,
     Callable,
@@ -24,6 +25,22 @@ from aegir import mhd_state
 ##
 
 PrimitiveVector: TypeAlias = NDArray[Any]
+
+##
+## === DATA TYPES
+##
+
+
+@dataclass(frozen=True)
+class _PrimitiveEigensystem:
+    """
+    Eigenvalues and eigenvectors of the primitive-variable flux Jacobian, with
+    `eigenvectors[:, k]` the perturbation direction for `eigenvalues[k]`.
+    """
+
+    eigenvalues: NDArray[Any]
+    eigenvectors: NDArray[Any]
+
 
 ##
 ## === PRIMITIVE-VARIABLE EIGENSYSTEM
@@ -87,11 +104,8 @@ def _compute_primitive_eigensystem(
     primitive_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
-) -> tuple[NDArray[Any], NDArray[Any]]:
-    """
-    Return `(eigenvalues, eigenvectors)` of the primitive-variable flux Jacobian
-    at `primitive_state`, with `eigenvectors[:, k]` the perturbation direction for `eigenvalues[k]`.
-    """
+) -> _PrimitiveEigensystem:
+    """Return the eigensystem of the primitive-variable flux Jacobian at `primitive_state`."""
     ## built numerically, not hand-derived, to avoid a fresh eigenvector-formula error
     primitive_vector = _compute_primitive_vector(primitive_state=primitive_state)
 
@@ -123,7 +137,10 @@ def _compute_primitive_eigensystem(
     )
     primitive_flux_jacobian = numpy.linalg.solve(conserved_jacobian, flux_jacobian)
     eigenvalues, eigenvectors = numpy.linalg.eig(primitive_flux_jacobian)
-    return numpy.real(eigenvalues), numpy.real(eigenvectors)
+    return _PrimitiveEigensystem(
+        eigenvalues=numpy.real(eigenvalues),
+        eigenvectors=numpy.real(eigenvectors),
+    )
 
 
 def _select_rarefaction_direction(
@@ -138,13 +155,13 @@ def _select_rarefaction_direction(
     characteristic family whose eigenvalue is closest to `target_eigenvalue`,
     normalized so its own pressure component is `1`.
     """
-    eigenvalues, eigenvectors = _compute_primitive_eigensystem(
+    primitive_eigensystem = _compute_primitive_eigensystem(
         primitive_state=primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
-    closest_index = int(numpy.argmin(numpy.abs(eigenvalues - target_eigenvalue)))
-    direction = eigenvectors[:, closest_index]
+    closest_index = int(numpy.argmin(numpy.abs(primitive_eigensystem.eigenvalues - target_eigenvalue)))
+    direction = primitive_eigensystem.eigenvectors[:, closest_index]
     pressure_component = direction[6]
     return direction[:6] / pressure_component
 
@@ -172,12 +189,12 @@ def solve_rarefaction(
     - `wave_speed_sign`:
         `+1.0` for the `velocity_normal + c` branch, `-1.0` for `velocity_normal - c`.
     """
-    c_fast, c_slow = mhd_state.compute_fast_slow_speeds(
+    upstream_magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
         primitive_state=upstream_primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
-    c_upstream = c_fast if wave_family == mhd_state.WaveFamilies.Fast else c_slow
+    c_upstream = upstream_magnetosonic_speeds.get_speed(wave_family=wave_family)
     target_eigenvalue = upstream_primitive_state.velocity_normal + wave_speed_sign * c_upstream
     entropy_constant = upstream_primitive_state.pressure / upstream_primitive_state.density**gamma
 

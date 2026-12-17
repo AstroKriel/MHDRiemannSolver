@@ -45,7 +45,7 @@ class TestWaveSpeeds_Ordering(unittest.TestCase):
     def test_slow_below_alfven_below_fast_for_generic_primitive_state(
         self,
     ):
-        c_fast, c_slow = mhd_state.compute_fast_slow_speeds(
+        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -54,13 +54,13 @@ class TestWaveSpeeds_Ordering(unittest.TestCase):
             primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
         )
-        self.assertLessEqual(c_slow, c_alfven + 1e-12)
-        self.assertLessEqual(c_alfven, c_fast + 1e-12)
+        self.assertLessEqual(magnetosonic_speeds.c_slow, c_alfven + 1e-12)
+        self.assertLessEqual(c_alfven, magnetosonic_speeds.c_fast + 1e-12)
 
     def test_slow_below_alfven_below_fast_for_ryu_jones_2a_right_primitive_state(
         self,
     ):
-        c_fast, c_slow = mhd_state.compute_fast_slow_speeds(
+        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -69,8 +69,8 @@ class TestWaveSpeeds_Ordering(unittest.TestCase):
             primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
         )
-        self.assertLessEqual(c_slow, c_alfven + 1e-12)
-        self.assertLessEqual(c_alfven, c_fast + 1e-12)
+        self.assertLessEqual(magnetosonic_speeds.c_slow, c_alfven + 1e-12)
+        self.assertLessEqual(c_alfven, magnetosonic_speeds.c_fast + 1e-12)
 
 
 class TestWaveSpeeds_HydroLimit(unittest.TestCase):
@@ -87,7 +87,7 @@ class TestWaveSpeeds_HydroLimit(unittest.TestCase):
             magnetic_field_transverse_2=0.0,
             pressure=1.0,
         )
-        c_fast, c_slow = mhd_state.compute_fast_slow_speeds(
+        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=primitive_state,
             magnetic_field_normal=0.0,
             gamma=_GAMMA,
@@ -96,8 +96,8 @@ class TestWaveSpeeds_HydroLimit(unittest.TestCase):
             primitive_state=primitive_state,
             gamma=_GAMMA,
         )
-        self.assertAlmostEqual(c_fast, c_sound, places=12)
-        self.assertAlmostEqual(c_slow, 0.0, places=12)
+        self.assertAlmostEqual(magnetosonic_speeds.c_fast, c_sound, places=12)
+        self.assertAlmostEqual(magnetosonic_speeds.c_slow, 0.0, places=12)
 
 
 class TestConservedPrimitive_RoundTrip(unittest.TestCase):
