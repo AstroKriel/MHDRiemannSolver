@@ -25,6 +25,17 @@ _RIGHT_PRIMITIVE_STATE = _RYU_JONES_2A_PROBLEM.right_primitive_state
 _MAGNETIC_FIELD_NORMAL = _RYU_JONES_2A_PROBLEM.magnetic_field_normal
 _GAMMA = _RYU_JONES_2A_PROBLEM.gamma
 _WEAK_WAVE_PRESSURE_JUMP = 1e-4
+_STRONG_SLOW_RAREFACTION_UPSTREAM_PRIMITIVE_STATE = mhd_state.PrimitiveState(
+    density=1.0,
+    velocity_normal=0.0,
+    velocity_transverse_1=0.0,
+    velocity_transverse_2=0.0,
+    magnetic_field_transverse_1=0.5,
+    magnetic_field_transverse_2=0.15,
+    pressure=1.0,
+)
+_STRONG_SLOW_RAREFACTION_MAGNETIC_FIELD_NORMAL = 0.3
+_STRONG_SLOW_RAREFACTION_PRESSURE_DOWNSTREAM = 0.5
 
 ##
 ## === TEST SUITE
@@ -177,6 +188,47 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             rarefaction_primitive_state.magnetic_field_transverse_1,
             shock_solution.downstream_primitive_state.magnetic_field_transverse_1,
             places=8,
+        )
+
+
+class TestSolveRarefaction_StrongWave(unittest.TestCase):
+
+    def test_strong_slow_rarefaction_stays_in_slow_family(
+        self,
+    ) -> None:
+        """
+        A slow rarefaction keeps the transverse field direction and spreads its characteristics; following
+        a neighbouring family instead rotates the field or stalls the integration.
+        """
+        upstream_primitive_state = _STRONG_SLOW_RAREFACTION_UPSTREAM_PRIMITIVE_STATE
+        downstream_primitive_state = solve_rarefaction.solve_rarefaction(
+            upstream_primitive_state=upstream_primitive_state,
+            magnetic_field_normal=_STRONG_SLOW_RAREFACTION_MAGNETIC_FIELD_NORMAL,
+            gamma=_GAMMA,
+            pressure_downstream=_STRONG_SLOW_RAREFACTION_PRESSURE_DOWNSTREAM,
+            wave_family=mhd_state.WaveFamilies.Slow,
+            wave_speed_sign=-1.0,
+        )
+        self.assertAlmostEqual(
+            downstream_primitive_state.magnetic_field_transverse_2 /
+            downstream_primitive_state.magnetic_field_transverse_1,
+            upstream_primitive_state.magnetic_field_transverse_2 /
+            upstream_primitive_state.magnetic_field_transverse_1,
+            places=8,
+        )
+        upstream_magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
+            primitive_state=upstream_primitive_state,
+            magnetic_field_normal=_STRONG_SLOW_RAREFACTION_MAGNETIC_FIELD_NORMAL,
+            gamma=_GAMMA,
+        )
+        downstream_magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
+            primitive_state=downstream_primitive_state,
+            magnetic_field_normal=_STRONG_SLOW_RAREFACTION_MAGNETIC_FIELD_NORMAL,
+            gamma=_GAMMA,
+        )
+        self.assertLess(
+            upstream_primitive_state.velocity_normal - upstream_magnetosonic_speeds.c_slow,
+            downstream_primitive_state.velocity_normal - downstream_magnetosonic_speeds.c_slow,
         )
 
 

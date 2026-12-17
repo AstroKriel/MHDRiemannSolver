@@ -187,11 +187,12 @@ def _compute_state_derivative(
     entropy_constant: float,
     magnetic_field_normal: float,
     gamma: float,
-    target_eigenvalue: float,
+    wave_family: mhd_state.WaveFamilies,
+    wave_speed_sign: float,
 ) -> NDArray[Any]:
     """
-    Return the derivative of `state_vector` with respect to pressure along the characteristic whose
-    eigenvalue is closest to `target_eigenvalue`; density follows from `entropy_constant`.
+    Return the derivative of `state_vector` with respect to pressure along the `wave_family` characteristic
+    of the current state; density follows from `entropy_constant`.
     """
     density = (pressure / entropy_constant)**(1.0 / gamma)
     primitive_state = mhd_state.PrimitiveState(
@@ -202,6 +203,15 @@ def _compute_state_derivative(
         magnetic_field_transverse_1=state_vector[3],
         magnetic_field_transverse_2=state_vector[4],
         pressure=pressure,
+    )
+    magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
+        primitive_state=primitive_state,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    target_eigenvalue = (
+        primitive_state.velocity_normal +
+        wave_speed_sign * magnetosonic_speeds.get_speed(wave_family=wave_family)
     )
     direction = _select_rarefaction_direction(
         primitive_state=primitive_state,
@@ -230,13 +240,6 @@ def solve_rarefaction(
     - `wave_speed_sign`:
         `+1.0` for the `v_0 + c_fast` or `v_0 + c_slow` branch; `-1.0` for `v_0 - c_fast` or `v_0 - c_slow`.
     """
-    upstream_magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-        primitive_state=upstream_primitive_state,
-        magnetic_field_normal=magnetic_field_normal,
-        gamma=gamma,
-    )
-    c_upstream = upstream_magnetosonic_speeds.get_speed(wave_family=wave_family)
-    target_eigenvalue = upstream_primitive_state.velocity_normal + wave_speed_sign * c_upstream
     entropy_constant = upstream_primitive_state.pressure / upstream_primitive_state.density**gamma
 
     def compute_state_derivative_from_vector(
@@ -249,7 +252,8 @@ def solve_rarefaction(
             entropy_constant=entropy_constant,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
-            target_eigenvalue=target_eigenvalue,
+            wave_family=wave_family,
+            wave_speed_sign=wave_speed_sign,
         )
 
     initial_vector = numpy.array(

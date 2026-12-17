@@ -168,6 +168,12 @@ class RiemannSolution:
     right_rotation_discontinuity: Wave
     right_fast_wave: Wave
 
+    def __post_init__(
+        self,
+    ) -> None:
+        _ensure_ordered_waves(riemann_solution=self)
+        _ensure_shocks_are_physical(riemann_solution=self)
+
 
 @dataclass(frozen=True)
 class _RiemannParams:
@@ -195,7 +201,7 @@ class _RiemannParams:
 
 
 ##
-## === INPUT VALIDATION
+## === VALIDATION
 ##
 
 
@@ -240,6 +246,121 @@ def _ensure_supported_fan(
         raise NotImplementedError(
             "left and right transverse fields must not be coplanar; coplanar problems are not yet supported.",
         )
+
+
+def _list_named_waves(
+    *,
+    riemann_solution: RiemannSolution,
+) -> list[tuple[str, Wave]]:
+    """Return the 7 waves of `riemann_solution` left to right, each with its field name."""
+    return [
+        ("left_fast_wave", riemann_solution.left_fast_wave),
+        ("left_rotation_discontinuity", riemann_solution.left_rotation_discontinuity),
+        ("left_slow_wave", riemann_solution.left_slow_wave),
+        ("contact", riemann_solution.contact),
+        ("right_slow_wave", riemann_solution.right_slow_wave),
+        ("right_rotation_discontinuity", riemann_solution.right_rotation_discontinuity),
+        ("right_fast_wave", riemann_solution.right_fast_wave),
+    ]
+
+
+def _ensure_ordered_waves(
+    *,
+    riemann_solution: RiemannSolution,
+) -> None:
+    """Raise `ValueError` unless each wave has `head_speed <= tail_speed` and ends before the next begins."""
+    named_waves = _list_named_waves(riemann_solution=riemann_solution)
+    max_wave_speed = max(
+        max(
+            abs(wave.wave_propagation.head_speed),
+            abs(wave.wave_propagation.tail_speed),
+        ) for _, wave in named_waves
+    )
+    speed_tolerance = mhd_state.SPEED_COMPARISON_TOLERANCE * max_wave_speed
+    for wave_name, wave in named_waves:
+        if wave.wave_propagation.head_speed > wave.wave_propagation.tail_speed + speed_tolerance:
+            raise ValueError(
+                f"`{wave_name}` must have `head_speed <= tail_speed`; got {wave.wave_propagation.head_speed} "
+                f"and {wave.wave_propagation.tail_speed}.",
+            )
+    for (left_wave_name, left_wave), (right_wave_name, right_wave) in zip(named_waves[:-1], named_waves[1:]):
+        left_tail_speed = left_wave.wave_propagation.tail_speed
+        right_head_speed = right_wave.wave_propagation.head_speed
+        if left_tail_speed > right_head_speed + speed_tolerance:
+            raise ValueError(
+                f"`{left_wave_name}` must end before `{right_wave_name}` begins; got tail speed "
+                f"{left_tail_speed} and head speed {right_head_speed}.",
+            )
+
+
+def _ensure_shock_is_physical(
+    *,
+    riemann_problem: RiemannProblem,
+    left_primitive_state: mhd_state.PrimitiveState,
+    wave: Wave,
+    wave_family: mhd_state.WaveFamilies,
+    wave_speed_sign: float,
+    param_name: str,
+) -> None:
+    """Raise `ValueError` if `wave` is a shock that is not a physical `wave_family` shock."""
+    if wave.wave_propagation.wave_type != WaveTypes.Shock:
+        return
+    if wave_speed_sign < 0.0:
+        upstream_primitive_state = left_primitive_state
+        downstream_primitive_state = wave.primitive_state
+    else:
+        upstream_primitive_state = wave.primitive_state
+        downstream_primitive_state = left_primitive_state
+    solve_shock.ensure_shock_is_physical(
+        upstream_primitive_state=upstream_primitive_state,
+        shock_solution=solve_shock.ShockSolution(
+            downstream_primitive_state=downstream_primitive_state,
+            shock_speed=wave.wave_propagation.head_speed,
+        ),
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        gamma=riemann_problem.gamma,
+        wave_family=wave_family,
+        param_name=param_name,
+    )
+
+
+def _ensure_shocks_are_physical(
+    *,
+    riemann_solution: RiemannSolution,
+) -> None:
+    """Raise `ValueError` if a fast or slow shock of `riemann_solution` is not physical."""
+    _ensure_shock_is_physical(
+        riemann_problem=riemann_solution.riemann_problem,
+        left_primitive_state=riemann_solution.riemann_problem.left_primitive_state,
+        wave=riemann_solution.left_fast_wave,
+        wave_family=mhd_state.WaveFamilies.Fast,
+        wave_speed_sign=-1.0,
+        param_name="left_fast_wave",
+    )
+    _ensure_shock_is_physical(
+        riemann_problem=riemann_solution.riemann_problem,
+        left_primitive_state=riemann_solution.left_rotation_discontinuity.primitive_state,
+        wave=riemann_solution.left_slow_wave,
+        wave_family=mhd_state.WaveFamilies.Slow,
+        wave_speed_sign=-1.0,
+        param_name="left_slow_wave",
+    )
+    _ensure_shock_is_physical(
+        riemann_problem=riemann_solution.riemann_problem,
+        left_primitive_state=riemann_solution.contact.primitive_state,
+        wave=riemann_solution.right_slow_wave,
+        wave_family=mhd_state.WaveFamilies.Slow,
+        wave_speed_sign=1.0,
+        param_name="right_slow_wave",
+    )
+    _ensure_shock_is_physical(
+        riemann_problem=riemann_solution.riemann_problem,
+        left_primitive_state=riemann_solution.right_rotation_discontinuity.primitive_state,
+        wave=riemann_solution.right_fast_wave,
+        wave_family=mhd_state.WaveFamilies.Fast,
+        wave_speed_sign=1.0,
+        param_name="right_fast_wave",
+    )
 
 
 ##
@@ -571,10 +692,13 @@ def solve_riemann_problem(
         riemann_problem=riemann_problem,
         riemann_params=_RiemannParams.from_params_vector(params_vector=contact_residual_root.x),
     )
-    return _build_riemann_solution(
-        riemann_problem=riemann_problem,
-        solved_fan=solved_fan,
-    )
+    try:
+        return _build_riemann_solution(
+            riemann_problem=riemann_problem,
+            solved_fan=solved_fan,
+        )
+    except ValueError as error:
+        raise RuntimeError("riemann-problem root-find converged to an unphysical fan.") from error
 
 
 ##
@@ -609,15 +733,7 @@ def sample_snapshot(
         param=discontinuity_position,
         param_name="discontinuity_position",
     )
-    waves = [
-        riemann_solution.left_fast_wave,
-        riemann_solution.left_rotation_discontinuity,
-        riemann_solution.left_slow_wave,
-        riemann_solution.contact,
-        riemann_solution.right_slow_wave,
-        riemann_solution.right_rotation_discontinuity,
-        riemann_solution.right_fast_wave,
-    ]
+    waves = [wave for _, wave in _list_named_waves(riemann_solution=riemann_solution)]
     snapshot: list[mhd_state.PrimitiveState] = []
     for position in positions:
         self_similar_speed = (position - discontinuity_position) / time

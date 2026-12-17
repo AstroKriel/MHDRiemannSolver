@@ -401,6 +401,19 @@ class TestSampleSnapshot_RejectsInvalidInputs(unittest.TestCase):
             )
 
 
+class TestRiemannSolution_RejectsInvalidFans(unittest.TestCase):
+
+    def test_overtaking_waves_raise(
+        self,
+    ) -> None:
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
+        with self.assertRaises(ValueError):
+            dataclasses.replace(
+                riemann_solution,
+                left_fast_wave=riemann_solution.right_fast_wave,
+            )
+
+
 ##
 ## === ENTRY POINT
 ##

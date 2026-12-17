@@ -164,6 +164,50 @@ class TestSolveShock_TransverseFieldDirection(unittest.TestCase):
         )
 
 
+class TestEnsureShockIsPhysical_CrossesOnlyWaveSpeed(unittest.TestCase):
+
+    def _solve_fast_shock(
+        self,
+    ) -> solve_shock.ShockSolution:
+        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
+            primitive_state=_LEFT_PRIMITIVE_STATE,
+            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
+            gamma=_GAMMA,
+        )
+        return solve_shock.solve_shock(
+            upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
+            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
+            gamma=_GAMMA,
+            pressure_downstream=1.5,
+            initial_relative_speed_guess=magnetosonic_speeds.c_fast,
+        )
+
+    def test_fast_shock_passes_as_fast(
+        self,
+    ) -> None:
+        solve_shock.ensure_shock_is_physical(
+            upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
+            shock_solution=self._solve_fast_shock(),
+            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
+            gamma=_GAMMA,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            param_name="shock_solution",
+        )
+
+    def test_fast_shock_raises_as_slow(
+        self,
+    ) -> None:
+        with self.assertRaises(ValueError):
+            solve_shock.ensure_shock_is_physical(
+                upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
+                shock_solution=self._solve_fast_shock(),
+                magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
+                gamma=_GAMMA,
+                wave_family=mhd_state.WaveFamilies.Slow,
+                param_name="shock_solution",
+            )
+
+
 ##
 ## === ENTRY POINT
 ##

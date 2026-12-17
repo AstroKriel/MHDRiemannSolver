@@ -14,6 +14,12 @@ import numpy
 from numpy.typing import NDArray
 
 ##
+## === CONSTANTS
+##
+
+SPEED_COMPARISON_TOLERANCE: float = 1e-8
+
+##
 ## === TYPE ALIASES
 ##
 

@@ -207,4 +207,66 @@ def solve_shock(
     )
 
 
+##
+## === PHYSICAL SHOCK CHECK
+##
+
+
+def ensure_shock_is_physical(
+    *,
+    upstream_primitive_state: mhd_state.PrimitiveState,
+    shock_solution: ShockSolution,
+    magnetic_field_normal: float,
+    gamma: float,
+    wave_family: mhd_state.WaveFamilies,
+    param_name: str,
+) -> None:
+    """
+    Raise `ValueError` unless the flow through `shock_solution` crosses the `wave_family` speed and no other,
+    for normal speeds `w` relative to the shock: a fast shock takes `w` from above `c_fast` to below it while
+    staying above `c_alfven`; a slow shock takes `w` from above `c_slow` to below it while staying below
+    `c_alfven`.
+    """
+    downstream_primitive_state = shock_solution.downstream_primitive_state
+    upstream_relative_speed = abs(upstream_primitive_state.velocity_normal - shock_solution.shock_speed)
+    downstream_relative_speed = abs(downstream_primitive_state.velocity_normal - shock_solution.shock_speed)
+    upstream_magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
+        primitive_state=upstream_primitive_state,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    downstream_magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
+        primitive_state=downstream_primitive_state,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    upstream_c_alfven = mhd_state.compute_alfven_speed(
+        primitive_state=upstream_primitive_state,
+        magnetic_field_normal=magnetic_field_normal,
+    )
+    downstream_c_alfven = mhd_state.compute_alfven_speed(
+        primitive_state=downstream_primitive_state,
+        magnetic_field_normal=magnetic_field_normal,
+    )
+    speed_tolerance = mhd_state.SPEED_COMPARISON_TOLERANCE * upstream_magnetosonic_speeds.c_fast
+    if wave_family == mhd_state.WaveFamilies.Fast:
+        ordered_speeds = [
+            (upstream_magnetosonic_speeds.c_fast, upstream_relative_speed),
+            (downstream_c_alfven, downstream_relative_speed),
+            (downstream_relative_speed, downstream_magnetosonic_speeds.c_fast),
+        ]
+    else:
+        ordered_speeds = [
+            (upstream_magnetosonic_speeds.c_slow, upstream_relative_speed),
+            (upstream_relative_speed, upstream_c_alfven),
+            (downstream_relative_speed, downstream_magnetosonic_speeds.c_slow),
+        ]
+    for lower_speed, upper_speed in ordered_speeds:
+        if lower_speed > upper_speed + speed_tolerance:
+            raise ValueError(
+                f"`{param_name}` must be a physical {wave_family.value} shock; got relative normal speeds "
+                f"{upstream_relative_speed} upstream and {downstream_relative_speed} downstream.",
+            )
+
+
 ## } MODULE
