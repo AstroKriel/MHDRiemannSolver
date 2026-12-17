@@ -8,32 +8,17 @@
 import unittest
 
 ## local
-from aegir import mhd_state
+from aegir import mhd_state, reference_problems
 
 ##
 ## === CONSTANTS
 ##
 
-_LEFT_PRIMITIVE_STATE = mhd_state.PrimitiveState(
-    density=1.08,
-    velocity_normal=1.2,
-    velocity_transverse_1=0.01,
-    velocity_transverse_2=0.5,
-    magnetic_field_transverse_1=1.0155412503859613,
-    magnetic_field_transverse_2=0.5641895835477562,
-    pressure=0.95,
-)
-_RIGHT_PRIMITIVE_STATE = mhd_state.PrimitiveState(
-    density=1.0,
-    velocity_normal=0.0,
-    velocity_transverse_1=0.0,
-    velocity_transverse_2=0.0,
-    magnetic_field_transverse_1=1.1283791670955125,
-    magnetic_field_transverse_2=0.5641895835477562,
-    pressure=1.0,
-)
-_MAGNETIC_FIELD_NORMAL = 0.5641895835477562
-_GAMMA = 5.0 / 3.0
+_RYU_JONES_2A_PROBLEM = reference_problems.build_ryu_jones_2a_problem()
+_LEFT_PRIMITIVE_STATE = _RYU_JONES_2A_PROBLEM.left_primitive_state
+_RIGHT_PRIMITIVE_STATE = _RYU_JONES_2A_PROBLEM.right_primitive_state
+_MAGNETIC_FIELD_NORMAL = _RYU_JONES_2A_PROBLEM.magnetic_field_normal
+_GAMMA = _RYU_JONES_2A_PROBLEM.gamma
 _SPEED_ORDERING_SLACK = 1e-12
 
 ##

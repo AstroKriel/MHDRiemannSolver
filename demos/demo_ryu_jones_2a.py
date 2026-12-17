@@ -17,7 +17,11 @@ from matplotlib import figure as mpl_figure
 from numpy.typing import NDArray
 
 ## local
-from aegir import exact_solution, mhd_state
+from aegir import (
+    exact_solution,
+    mhd_state,
+    reference_problems,
+)
 
 ##
 ## === DATA TYPES
@@ -37,37 +41,6 @@ class ProfileEvolution:
 
     label: str
     values_by_time: list[NDArray[Any]]
-
-
-##
-## === PROBLEM SETUP
-##
-
-
-def build_ryu_jones_2a_problem() -> exact_solution.RiemannProblem:
-    """Return the Ryu & Jones (1995), ApJ 442, 228, "2a" shock tube."""
-    return exact_solution.RiemannProblem(
-        left_primitive_state=mhd_state.PrimitiveState(
-            density=1.08,
-            velocity_normal=1.2,
-            velocity_transverse_1=0.01,
-            velocity_transverse_2=0.5,
-            magnetic_field_transverse_1=1.0155412503859613,
-            magnetic_field_transverse_2=0.5641895835477562,
-            pressure=0.95,
-        ),
-        right_primitive_state=mhd_state.PrimitiveState(
-            density=1.0,
-            velocity_normal=0.0,
-            velocity_transverse_1=0.0,
-            velocity_transverse_2=0.0,
-            magnetic_field_transverse_1=1.1283791670955125,
-            magnetic_field_transverse_2=0.5641895835477562,
-            pressure=1.0,
-        ),
-        magnetic_field_normal=0.5641895835477562,
-        gamma=5.0 / 3.0,
-    )
 
 
 ##
@@ -292,7 +265,7 @@ def plot_wave_grid(
 
 
 def main() -> None:
-    riemann_problem = build_ryu_jones_2a_problem()
+    riemann_problem = reference_problems.build_ryu_jones_2a_problem()
     print("Solving the Riemann problem...")
     riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=riemann_problem)
     print("Sampling every quantity at each time...")

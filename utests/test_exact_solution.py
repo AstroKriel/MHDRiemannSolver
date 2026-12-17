@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import numpy
 
 ## local
-from aegir import exact_solution, mhd_state
+from aegir import exact_solution, reference_problems
 
 ##
 ## === DATA TYPES
@@ -79,28 +79,7 @@ _TABLE_2A_REGIONS = _Table2ARegions(
     ),
 )
 
-_RYU_JONES_2A_PROBLEM = exact_solution.RiemannProblem(
-    left_primitive_state=mhd_state.PrimitiveState(
-        density=1.08,
-        velocity_normal=1.2,
-        velocity_transverse_1=0.01,
-        velocity_transverse_2=0.5,
-        magnetic_field_transverse_1=1.0155412503859613,
-        magnetic_field_transverse_2=0.5641895835477562,
-        pressure=0.95,
-    ),
-    right_primitive_state=mhd_state.PrimitiveState(
-        density=1.0,
-        velocity_normal=0.0,
-        velocity_transverse_1=0.0,
-        velocity_transverse_2=0.0,
-        magnetic_field_transverse_1=1.1283791670955125,
-        magnetic_field_transverse_2=0.5641895835477562,
-        pressure=1.0,
-    ),
-    magnetic_field_normal=0.5641895835477562,
-    gamma=5.0 / 3.0,
-)
+_RYU_JONES_2A_PROBLEM = reference_problems.build_ryu_jones_2a_problem()
 
 ##
 ## === HELPERS

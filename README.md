@@ -34,35 +34,13 @@ uv run demos/demo_ryu_jones_2a.py
 
 ## Quick start
 
-`exact_solution.solve_riemann_problem` is the main entry point: give it a left/right `PrimitiveState` and a normal magnetic field, and it root-finds the resolved `RiemannSolution`. `exact_solution.sample_snapshot` then evaluates that solution at any `(position, time)`.
+`exact_solution.solve_riemann_problem` is the main entry point: give it a `RiemannProblem`, and it root-finds the resolved `RiemannSolution`. `exact_solution.sample_snapshot` then evaluates that solution at any `(position, time)`. `reference_problems` sets up published test problems for you, such as the Ryu & Jones (1995) "2a" shock tube:
 
 ```python
 import numpy
-from aegir import exact_solution
-from aegir.mhd_state import PrimitiveState
+from aegir import exact_solution, reference_problems
 
-riemann_problem = exact_solution.RiemannProblem(
-    left_primitive_state=PrimitiveState(
-        density=1.08,
-        velocity_normal=1.2,
-        velocity_transverse_1=0.01,
-        velocity_transverse_2=0.5,
-        magnetic_field_transverse_1=1.0155412503859613,
-        magnetic_field_transverse_2=0.5641895835477562,
-        pressure=0.95,
-    ),
-    right_primitive_state=PrimitiveState(
-        density=1.0,
-        velocity_normal=0.0,
-        velocity_transverse_1=0.0,
-        velocity_transverse_2=0.0,
-        magnetic_field_transverse_1=1.1283791670955125,
-        magnetic_field_transverse_2=0.5641895835477562,
-        pressure=1.0,
-    ),
-    magnetic_field_normal=0.5641895835477562,
-    gamma=5.0 / 3.0,
-)
+riemann_problem = reference_problems.build_ryu_jones_2a_problem()
 riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=riemann_problem)
 positions = numpy.linspace(
     start=0.0,
@@ -76,6 +54,8 @@ snapshot = exact_solution.sample_snapshot(
     discontinuity_position=0.5,
 )
 ```
+
+To solve your own problem, build an `exact_solution.RiemannProblem` from a left and right `mhd_state.PrimitiveState`, the normal magnetic field, and the adiabatic index; `reference_problems.build_ryu_jones_2a_problem` is a worked example.
 
 ## Running the test suite
 
@@ -98,7 +78,8 @@ MHDRiemannSolver/  # project root
 │       ├── rotational_discontinuity.py  # Alfven discontinuity relation
 │       ├── solve_shock.py  # MHD shock jump-condition solver
 │       ├── solve_rarefaction.py  # MHD rarefaction ODE solver
-│       └── exact_solution.py  # coupled 7-wave root-find; the main entry point
+│       ├── exact_solution.py  # coupled 7-wave root-find; the main entry point
+│       └── reference_problems.py  # published test problems, ready to solve
 ├── demos/
 │   └── demo_ryu_jones_2a.py  # solves and plots the Ryu & Jones (1995) 2a shock tube
 ├── gallery/
@@ -113,7 +94,7 @@ MHDRiemannSolver/  # project root
 
 ## References
 
-- Ryu, D. & Jones, T. W. (1995), ApJ 442, 228: the "2a" shock tube used in the demo.
+- Ryu, D. & Jones, T. W. (1995), ApJ 442, 228: the "2a" shock tube in `reference_problems`, used in the demo.
 
 ## License
 
