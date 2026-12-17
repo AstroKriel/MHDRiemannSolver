@@ -64,7 +64,11 @@ riemann_problem = exact_solution.RiemannProblem(
     gamma=5.0 / 3.0,
 )
 riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=riemann_problem)
-positions = numpy.linspace(0.0, 1.0, 2001)
+positions = numpy.linspace(
+    start=0.0,
+    stop=1.0,
+    num=2001,
+)
 snapshot = exact_solution.sample_snapshot(
     riemann_solution=riemann_solution,
     positions=positions,

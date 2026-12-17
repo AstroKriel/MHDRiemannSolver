@@ -128,6 +128,32 @@ def _compute_params_vector(
     ])
 
 
+def _compute_shock_jump_residual(
+    *,
+    upstream_primitive_state: mhd_state.PrimitiveState,
+    magnetic_field_normal: float,
+    gamma: float,
+    pressure_downstream: float,
+    shock_params: _ShockParams,
+) -> NDArray[Any]:
+    """Return the normal-momentum and energy jump residuals of the candidate shock that `shock_params` implies."""
+    candidate_shock_solution = _build_candidate_shock_solution(
+        upstream_primitive_state=upstream_primitive_state,
+        magnetic_field_normal=magnetic_field_normal,
+        mass_flux=shock_params.mass_flux,
+        density_downstream=shock_params.density_downstream,
+        pressure_downstream=pressure_downstream,
+    )
+    jump_residual = rankine_hugoniot.compute_jump_residual(
+        upstream_primitive_state=upstream_primitive_state,
+        downstream_primitive_state=candidate_shock_solution.downstream_primitive_state,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+        shock_speed=candidate_shock_solution.shock_speed,
+    )
+    return numpy.array([jump_residual[1], jump_residual[6]])
+
+
 def solve_shock(
     *,
     upstream_primitive_state: mhd_state.PrimitiveState,
@@ -158,28 +184,19 @@ def solve_shock(
         density_downstream=initial_density_downstream,
     )
 
-    def compute_shock_jump_residual(
+    def compute_shock_jump_residual_from_vector(
         params_vector: _ShockParamsVector,
     ) -> NDArray[Any]:
-        shock_params = _ShockParams.from_params_vector(params_vector=params_vector)
-        candidate_shock_solution = _build_candidate_shock_solution(
+        return _compute_shock_jump_residual(
             upstream_primitive_state=upstream_primitive_state,
-            magnetic_field_normal=magnetic_field_normal,
-            mass_flux=shock_params.mass_flux,
-            density_downstream=shock_params.density_downstream,
-            pressure_downstream=pressure_downstream,
-        )
-        jump_residual = rankine_hugoniot.compute_jump_residual(
-            upstream_primitive_state=upstream_primitive_state,
-            downstream_primitive_state=candidate_shock_solution.downstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
-            shock_speed=candidate_shock_solution.shock_speed,
+            pressure_downstream=pressure_downstream,
+            shock_params=_ShockParams.from_params_vector(params_vector=params_vector),
         )
-        return numpy.array([jump_residual[1], jump_residual[6]])
 
     shock_jump_root = scipy_root(
-        compute_shock_jump_residual,
+        fun=compute_shock_jump_residual_from_vector,
         x0=_compute_params_vector(shock_params=initial_guess),
         method="hybr",
     )

@@ -56,17 +56,33 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
 
     def test_region_densities_match_ryu_jones_1995(
         self,
-    ):
+    ) -> None:
         riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
-        self.assertAlmostEqual(riemann_solution.left_fast_wave.primitive_state.density, 1.4903, places=3)
+        self.assertAlmostEqual(
+            riemann_solution.left_fast_wave.primitive_state.density,
+            1.4903,
+            places=3,
+        )
         self.assertAlmostEqual(
             riemann_solution.left_rotation_discontinuity.primitive_state.density,
             1.4903,
             places=3,
         )
-        self.assertAlmostEqual(riemann_solution.left_slow_wave.primitive_state.density, 1.6343, places=3)
-        self.assertAlmostEqual(riemann_solution.contact.primitive_state.density, 1.4735, places=3)
-        self.assertAlmostEqual(riemann_solution.right_slow_wave.primitive_state.density, 1.3090, places=3)
+        self.assertAlmostEqual(
+            riemann_solution.left_slow_wave.primitive_state.density,
+            1.6343,
+            places=3,
+        )
+        self.assertAlmostEqual(
+            riemann_solution.contact.primitive_state.density,
+            1.4735,
+            places=3,
+        )
+        self.assertAlmostEqual(
+            riemann_solution.right_slow_wave.primitive_state.density,
+            1.3090,
+            places=3,
+        )
         self.assertAlmostEqual(
             riemann_solution.right_rotation_discontinuity.primitive_state.density,
             1.3090,
@@ -75,7 +91,7 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
 
     def test_rotational_discontinuities_preserve_density(
         self,
-    ):
+    ) -> None:
         riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         self.assertAlmostEqual(
             riemann_solution.left_fast_wave.primitive_state.density,
@@ -90,7 +106,7 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
 
     def test_contact_matches_pressure_and_velocity_not_density(
         self,
-    ):
+    ) -> None:
         riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         self.assertAlmostEqual(
             riemann_solution.left_slow_wave.primitive_state.pressure,
@@ -110,7 +126,7 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
 
     def test_wave_speeds_match_ryu_jones_1995(
         self,
-    ):
+    ) -> None:
         """
         Cross-check against the same wave-speed formulas hardcoded in athenak's
         Ryu-Jones 2a regression test (`compute_error` in `test_nr_rj2a_cpu.py`),
@@ -165,7 +181,7 @@ class TestSampleSnapshot_ReturnsCorrectRegion(unittest.TestCase):
 
     def test_sample_snapshot_returns_expected_region_at_sample_points(
         self,
-    ):
+    ) -> None:
         riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         time = 0.2
         discontinuity_position = 0.5
@@ -185,7 +201,11 @@ class TestSampleSnapshot_ReturnsCorrectRegion(unittest.TestCase):
             discontinuity_position=discontinuity_position,
         )
         for expected_region, got_primitive_state in zip(expected_regions, snapshot):
-            self.assertAlmostEqual(got_primitive_state.density, expected_region.density, places=8)
+            self.assertAlmostEqual(
+                got_primitive_state.density,
+                expected_region.density,
+                places=8,
+            )
 
 
 ##

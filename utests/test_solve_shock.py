@@ -48,7 +48,7 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
 
     def test_fast_shock_from_ryu_jones_2a_left_primitive_state_satisfies_rankine_hugoniot(
         self,
-    ):
+    ) -> None:
         magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
@@ -69,11 +69,15 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
             shock_speed=shock_solution.shock_speed,
         )
         for component in jump_residual:
-            self.assertAlmostEqual(float(component), 0.0, places=8)
+            self.assertAlmostEqual(
+                float(component),
+                0.0,
+                places=8,
+            )
 
     def test_slow_shock_from_ryu_jones_2a_right_primitive_state_satisfies_rankine_hugoniot(
         self,
-    ):
+    ) -> None:
         magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
@@ -94,11 +98,15 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
             shock_speed=shock_solution.shock_speed,
         )
         for component in jump_residual:
-            self.assertAlmostEqual(float(component), 0.0, places=8)
+            self.assertAlmostEqual(
+                float(component),
+                0.0,
+                places=8,
+            )
 
     def test_hydro_limit_satisfies_rankine_hugoniot(
         self,
-    ):
+    ) -> None:
         upstream_primitive_state = mhd_state.PrimitiveState(
             density=1.0,
             velocity_normal=0.0,
@@ -130,7 +138,11 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
             shock_speed=shock_solution.shock_speed,
         )
         for component in jump_residual:
-            self.assertAlmostEqual(float(component), 0.0, places=8)
+            self.assertAlmostEqual(
+                float(component),
+                0.0,
+                places=8,
+            )
         self.assertGreater(
             shock_solution.downstream_primitive_state.density,
             upstream_primitive_state.density,
@@ -141,7 +153,7 @@ class TestSolveShock_TransverseFieldDirection(unittest.TestCase):
 
     def test_shock_preserves_transverse_field_direction(
         self,
-    ):
+    ) -> None:
         """A shock (unlike a rotational discontinuity) only scales |Bt|; direction is fixed."""
         magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=_LEFT_PRIMITIVE_STATE,

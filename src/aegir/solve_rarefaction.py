@@ -21,6 +21,14 @@ from scipy.integrate import solve_ivp as scipy_solve_ivp
 from aegir import mhd_state
 
 ##
+## === CONSTANTS
+##
+
+_JACOBIAN_STEP: float = 1e-6
+_RAREFACTION_RELATIVE_TOLERANCE: float = 1e-10
+_RAREFACTION_ABSOLUTE_TOLERANCE: float = 1e-12
+
+##
 ## === TYPE ALIASES
 ##
 
@@ -85,7 +93,7 @@ def _compute_jacobian(
     *,
     vector_fn: Callable[[NDArray[Any]], NDArray[Any]],
     evaluation_vector: NDArray[Any],
-    step: float = 1e-6,
+    step: float = _JACOBIAN_STEP,
 ) -> NDArray[Any]:
     """Central-difference Jacobian of `vector_fn: R^n -> R^n` at `evaluation_vector`."""
     num_components = evaluation_vector.shape[0]
@@ -135,7 +143,10 @@ def _compute_primitive_eigensystem(
         vector_fn=compute_conserved_from_vector,
         evaluation_vector=primitive_vector,
     )
-    primitive_flux_jacobian = numpy.linalg.solve(conserved_jacobian, flux_jacobian)
+    primitive_flux_jacobian = numpy.linalg.solve(
+        conserved_jacobian,
+        flux_jacobian,
+    )
     eigenvalues, eigenvectors = numpy.linalg.eig(primitive_flux_jacobian)
     return _PrimitiveEigensystem(
         eigenvalues=numpy.real(eigenvalues),
@@ -171,6 +182,38 @@ def _select_rarefaction_direction(
 ##
 
 
+def _compute_state_derivative(
+    *,
+    pressure: float,
+    state_vector: NDArray[Any],
+    entropy_constant: float,
+    magnetic_field_normal: float,
+    gamma: float,
+    target_eigenvalue: float,
+) -> NDArray[Any]:
+    """
+    Return the derivative of `state_vector` with respect to pressure along the characteristic whose
+    eigenvalue is closest to `target_eigenvalue`; density follows from `entropy_constant`.
+    """
+    density = (pressure / entropy_constant)**(1.0 / gamma)
+    primitive_state = mhd_state.PrimitiveState(
+        density=density,
+        velocity_normal=state_vector[0],
+        velocity_transverse_1=state_vector[1],
+        velocity_transverse_2=state_vector[2],
+        magnetic_field_transverse_1=state_vector[3],
+        magnetic_field_transverse_2=state_vector[4],
+        pressure=pressure,
+    )
+    direction = _select_rarefaction_direction(
+        primitive_state=primitive_state,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+        target_eigenvalue=target_eigenvalue,
+    )
+    return direction[1:]
+
+
 def solve_rarefaction(
     *,
     upstream_primitive_state: mhd_state.PrimitiveState,
@@ -198,27 +241,18 @@ def solve_rarefaction(
     target_eigenvalue = upstream_primitive_state.velocity_normal + wave_speed_sign * c_upstream
     entropy_constant = upstream_primitive_state.pressure / upstream_primitive_state.density**gamma
 
-    def compute_state_derivative(
+    def compute_state_derivative_from_vector(
         pressure: float,
         state_vector: NDArray[Any],
     ) -> NDArray[Any]:
-        density = (pressure / entropy_constant)**(1.0 / gamma)
-        primitive_state = mhd_state.PrimitiveState(
-            density=density,
-            velocity_normal=state_vector[0],
-            velocity_transverse_1=state_vector[1],
-            velocity_transverse_2=state_vector[2],
-            magnetic_field_transverse_1=state_vector[3],
-            magnetic_field_transverse_2=state_vector[4],
+        return _compute_state_derivative(
             pressure=pressure,
-        )
-        direction = _select_rarefaction_direction(
-            primitive_state=primitive_state,
+            state_vector=state_vector,
+            entropy_constant=entropy_constant,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             target_eigenvalue=target_eigenvalue,
         )
-        return direction[1:]
 
     initial_vector = numpy.array(
         [
@@ -230,12 +264,12 @@ def solve_rarefaction(
         ],
     )
     rarefaction_ode_solution = scipy_solve_ivp(
-        compute_state_derivative,
-        (upstream_primitive_state.pressure, pressure_downstream),
-        initial_vector,
+        fun=compute_state_derivative_from_vector,
+        t_span=(upstream_primitive_state.pressure, pressure_downstream),
+        y0=initial_vector,
         method="RK45",
-        rtol=1e-10,
-        atol=1e-12,
+        rtol=_RAREFACTION_RELATIVE_TOLERANCE,
+        atol=_RAREFACTION_ABSOLUTE_TOLERANCE,
     )
     if not rarefaction_ode_solution.success:
         raise RuntimeError(f"rarefaction ode integration failed: {rarefaction_ode_solution.message}.")

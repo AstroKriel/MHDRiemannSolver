@@ -27,6 +27,12 @@ from aegir import (
 )
 
 ##
+## === CONSTANTS
+##
+
+_INITIAL_FAST_WAVE_PRESSURE_RATIO: float = 1.2
+
+##
 ## === TYPE ALIASES
 ##
 
@@ -212,31 +218,32 @@ def _solve_wave(
             upstream_primitive_state=upstream_primitive_state,
             downstream_primitive_state=shock_solution.downstream_primitive_state,
         )
-    downstream_primitive_state = solve_rarefaction.solve_rarefaction(
-        upstream_primitive_state=upstream_primitive_state,
-        magnetic_field_normal=magnetic_field_normal,
-        gamma=gamma,
-        pressure_downstream=pressure_downstream,
-        wave_family=wave_family,
-        wave_speed_sign=wave_speed_sign,
-    )
-    downstream_magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-        primitive_state=downstream_primitive_state,
-        magnetic_field_normal=magnetic_field_normal,
-        gamma=gamma,
-    )
-    c_downstream = downstream_magnetosonic_speeds.get_speed(wave_family=wave_family)
-    head_speed = upstream_primitive_state.velocity_normal + wave_speed_sign * c_upstream
-    tail_speed = downstream_primitive_state.velocity_normal + wave_speed_sign * c_downstream
-    return _SolvedWave(
-        wave_propagation=WavePropagation(
-            wave_type=WaveTypes.Rarefaction,
-            head_speed=min(head_speed, tail_speed),
-            tail_speed=max(head_speed, tail_speed),
-        ),
-        upstream_primitive_state=upstream_primitive_state,
-        downstream_primitive_state=downstream_primitive_state,
-    )
+    else:
+        downstream_primitive_state = solve_rarefaction.solve_rarefaction(
+            upstream_primitive_state=upstream_primitive_state,
+            magnetic_field_normal=magnetic_field_normal,
+            gamma=gamma,
+            pressure_downstream=pressure_downstream,
+            wave_family=wave_family,
+            wave_speed_sign=wave_speed_sign,
+        )
+        downstream_magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
+            primitive_state=downstream_primitive_state,
+            magnetic_field_normal=magnetic_field_normal,
+            gamma=gamma,
+        )
+        c_downstream = downstream_magnetosonic_speeds.get_speed(wave_family=wave_family)
+        head_speed = upstream_primitive_state.velocity_normal + wave_speed_sign * c_upstream
+        tail_speed = downstream_primitive_state.velocity_normal + wave_speed_sign * c_downstream
+        return _SolvedWave(
+            wave_propagation=WavePropagation(
+                wave_type=WaveTypes.Rarefaction,
+                head_speed=min(head_speed, tail_speed),
+                tail_speed=max(head_speed, tail_speed),
+            ),
+            upstream_primitive_state=upstream_primitive_state,
+            downstream_primitive_state=downstream_primitive_state,
+        )
 
 
 def _solve_rotation_discontinuity(
@@ -247,9 +254,8 @@ def _solve_rotation_discontinuity(
     rotation_sign: float,
 ) -> _SolvedWave:
     """Solve the (sharp) rotational discontinuity that rotates `upstream_primitive_state` by `angle`."""
-    speed = upstream_primitive_state.velocity_normal - rotation_sign * magnetic_field_normal / numpy.sqrt(
-        upstream_primitive_state.density,
-    )
+    sqrt_density = numpy.sqrt(upstream_primitive_state.density)
+    speed = upstream_primitive_state.velocity_normal - rotation_sign * magnetic_field_normal / sqrt_density
     downstream_primitive_state = rotational_discontinuity.apply_rotation(
         upstream_primitive_state=upstream_primitive_state,
         angle=angle,
@@ -287,130 +293,151 @@ def _compute_params_vector(
     )
 
 
-def solve_riemann_problem(
+def _compute_left_rotation_sign(
+    *,
+    magnetic_field_normal: float,
+) -> float:
+    """
+    Return the rotation sign of the left rotational discontinuity, fixed by the eigenvalue
+    ordering u-|bx|/sqrt(rho) < ... < u+|bx|/sqrt(rho); the right one takes the opposite sign.
+    """
+    if magnetic_field_normal >= 0.0:
+        return 1.0
+    else:
+        return -1.0
+
+
+def _build_initial_guess(
     *,
     riemann_problem: RiemannProblem,
+) -> _RiemannParams:
+    """Return the starting point of the root-find over the 5 fan parameters."""
+    left_pressure = riemann_problem.left_primitive_state.pressure
+    right_pressure = riemann_problem.right_primitive_state.pressure
+    return _RiemannParams(
+        left_fast_wave_downstream_pressure=left_pressure * _INITIAL_FAST_WAVE_PRESSURE_RATIO,
+        left_rotation_angle=0.0,
+        pressure_star=0.5 * (left_pressure + right_pressure),
+        right_rotation_angle=0.0,
+        right_fast_wave_downstream_pressure=right_pressure * _INITIAL_FAST_WAVE_PRESSURE_RATIO,
+    )
+
+
+def _build_solved_fan(
+    *,
+    riemann_problem: RiemannProblem,
+    riemann_params: _RiemannParams,
+) -> _SolvedFan:
+    """Solve all 6 waves for one candidate `riemann_params`, left and right, out to the contact."""
+    left_rotation_sign = _compute_left_rotation_sign(
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+    )
+    right_rotation_sign = -left_rotation_sign
+    left_fast_solved_wave = _solve_wave(
+        upstream_primitive_state=riemann_problem.left_primitive_state,
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        gamma=riemann_problem.gamma,
+        pressure_downstream=riemann_params.left_fast_wave_downstream_pressure,
+        wave_family=mhd_state.WaveFamilies.Fast,
+        wave_speed_sign=-1.0,
+    )
+    left_rotation_discontinuity_solved_wave = _solve_rotation_discontinuity(
+        upstream_primitive_state=left_fast_solved_wave.downstream_primitive_state,
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        angle=riemann_params.left_rotation_angle,
+        rotation_sign=left_rotation_sign,
+    )
+    left_slow_solved_wave = _solve_wave(
+        upstream_primitive_state=left_rotation_discontinuity_solved_wave.downstream_primitive_state,
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        gamma=riemann_problem.gamma,
+        pressure_downstream=riemann_params.pressure_star,
+        wave_family=mhd_state.WaveFamilies.Slow,
+        wave_speed_sign=-1.0,
+    )
+    right_fast_solved_wave = _solve_wave(
+        upstream_primitive_state=riemann_problem.right_primitive_state,
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        gamma=riemann_problem.gamma,
+        pressure_downstream=riemann_params.right_fast_wave_downstream_pressure,
+        wave_family=mhd_state.WaveFamilies.Fast,
+        wave_speed_sign=1.0,
+    )
+    right_rotation_discontinuity_solved_wave = _solve_rotation_discontinuity(
+        upstream_primitive_state=right_fast_solved_wave.downstream_primitive_state,
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        angle=riemann_params.right_rotation_angle,
+        rotation_sign=right_rotation_sign,
+    )
+    right_slow_solved_wave = _solve_wave(
+        upstream_primitive_state=right_rotation_discontinuity_solved_wave.downstream_primitive_state,
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        gamma=riemann_problem.gamma,
+        pressure_downstream=riemann_params.pressure_star,
+        wave_family=mhd_state.WaveFamilies.Slow,
+        wave_speed_sign=1.0,
+    )
+    return _SolvedFan(
+        left_fast_solved_wave=left_fast_solved_wave,
+        left_rotation_discontinuity_solved_wave=left_rotation_discontinuity_solved_wave,
+        left_slow_solved_wave=left_slow_solved_wave,
+        right_slow_solved_wave=right_slow_solved_wave,
+        right_rotation_discontinuity_solved_wave=right_rotation_discontinuity_solved_wave,
+        right_fast_solved_wave=right_fast_solved_wave,
+    )
+
+
+def _compute_contact_residual(
+    *,
+    riemann_problem: RiemannProblem,
+    riemann_params: _RiemannParams,
+) -> NDArray[Any]:
+    """Zero exactly when the left- and right-solved fans agree at the contact discontinuity."""
+    solved_fan = _build_solved_fan(
+        riemann_problem=riemann_problem,
+        riemann_params=riemann_params,
+    )
+    left_contact_primitive_state = solved_fan.left_slow_solved_wave.downstream_primitive_state
+    right_contact_primitive_state = solved_fan.right_slow_solved_wave.downstream_primitive_state
+    velocity_normal_residual = (
+        left_contact_primitive_state.velocity_normal - right_contact_primitive_state.velocity_normal
+    )
+    velocity_transverse_1_residual = (
+        left_contact_primitive_state.velocity_transverse_1 -
+        right_contact_primitive_state.velocity_transverse_1
+    )
+    velocity_transverse_2_residual = (
+        left_contact_primitive_state.velocity_transverse_2 -
+        right_contact_primitive_state.velocity_transverse_2
+    )
+    magnetic_field_transverse_1_residual = (
+        left_contact_primitive_state.magnetic_field_transverse_1 -
+        right_contact_primitive_state.magnetic_field_transverse_1
+    )
+    magnetic_field_transverse_2_residual = (
+        left_contact_primitive_state.magnetic_field_transverse_2 -
+        right_contact_primitive_state.magnetic_field_transverse_2
+    )
+    return numpy.array(
+        [
+            velocity_normal_residual,
+            velocity_transverse_1_residual,
+            velocity_transverse_2_residual,
+            magnetic_field_transverse_1_residual,
+            magnetic_field_transverse_2_residual,
+        ],
+    )
+
+
+def _build_riemann_solution(
+    *,
+    riemann_problem: RiemannProblem,
+    solved_fan: _SolvedFan,
 ) -> RiemannSolution:
     """
-    Solve the full 7-wave 1D ideal-MHD Riemann problem, root-finding the 5
-    parameters that pin down the fan; whether each fast/slow wave is a shock or
-    a rarefaction falls out of the solve, not assumed up front (see `_solve_wave`).
+    Return `solved_fan` as the public `RiemannSolution`: left waves keep their downstream state,
+    right waves their upstream state, so each `Wave` holds the state to its right.
     """
-    ## rotation signs fixed by the eigenvalue ordering u-|bx|/sqrt(rho) < ... < u+|bx|/sqrt(rho)
-    left_rotation_sign = 1.0 if riemann_problem.magnetic_field_normal >= 0.0 else -1.0
-    right_rotation_sign = -left_rotation_sign
-
-    def build_solved_fan(
-        riemann_params: _RiemannParams,
-    ) -> _SolvedFan:
-        """Solve all 6 waves for one candidate `riemann_params`, left and right, out to the contact."""
-        left_fast_solved_wave = _solve_wave(
-            upstream_primitive_state=riemann_problem.left_primitive_state,
-            magnetic_field_normal=riemann_problem.magnetic_field_normal,
-            gamma=riemann_problem.gamma,
-            pressure_downstream=riemann_params.left_fast_wave_downstream_pressure,
-            wave_family=mhd_state.WaveFamilies.Fast,
-            wave_speed_sign=-1.0,
-        )
-        left_rotation_discontinuity_solved_wave = _solve_rotation_discontinuity(
-            upstream_primitive_state=left_fast_solved_wave.downstream_primitive_state,
-            magnetic_field_normal=riemann_problem.magnetic_field_normal,
-            angle=riemann_params.left_rotation_angle,
-            rotation_sign=left_rotation_sign,
-        )
-        left_slow_solved_wave = _solve_wave(
-            upstream_primitive_state=left_rotation_discontinuity_solved_wave.downstream_primitive_state,
-            magnetic_field_normal=riemann_problem.magnetic_field_normal,
-            gamma=riemann_problem.gamma,
-            pressure_downstream=riemann_params.pressure_star,
-            wave_family=mhd_state.WaveFamilies.Slow,
-            wave_speed_sign=-1.0,
-        )
-        right_fast_solved_wave = _solve_wave(
-            upstream_primitive_state=riemann_problem.right_primitive_state,
-            magnetic_field_normal=riemann_problem.magnetic_field_normal,
-            gamma=riemann_problem.gamma,
-            pressure_downstream=riemann_params.right_fast_wave_downstream_pressure,
-            wave_family=mhd_state.WaveFamilies.Fast,
-            wave_speed_sign=1.0,
-        )
-        right_rotation_discontinuity_solved_wave = _solve_rotation_discontinuity(
-            upstream_primitive_state=right_fast_solved_wave.downstream_primitive_state,
-            magnetic_field_normal=riemann_problem.magnetic_field_normal,
-            angle=riemann_params.right_rotation_angle,
-            rotation_sign=right_rotation_sign,
-        )
-        right_slow_solved_wave = _solve_wave(
-            upstream_primitive_state=right_rotation_discontinuity_solved_wave.downstream_primitive_state,
-            magnetic_field_normal=riemann_problem.magnetic_field_normal,
-            gamma=riemann_problem.gamma,
-            pressure_downstream=riemann_params.pressure_star,
-            wave_family=mhd_state.WaveFamilies.Slow,
-            wave_speed_sign=1.0,
-        )
-        return _SolvedFan(
-            left_fast_solved_wave=left_fast_solved_wave,
-            left_rotation_discontinuity_solved_wave=left_rotation_discontinuity_solved_wave,
-            left_slow_solved_wave=left_slow_solved_wave,
-            right_slow_solved_wave=right_slow_solved_wave,
-            right_rotation_discontinuity_solved_wave=right_rotation_discontinuity_solved_wave,
-            right_fast_solved_wave=right_fast_solved_wave,
-        )
-
-    def compute_contact_residual(
-        params_vector: _ParamsVector,
-    ) -> NDArray[Any]:
-        """Zero exactly when the left- and right-solved fans agree at the contact discontinuity."""
-        solved_fan = build_solved_fan(_RiemannParams.from_params_vector(params_vector=params_vector))
-        left_contact_primitive_state = solved_fan.left_slow_solved_wave.downstream_primitive_state
-        right_contact_primitive_state = solved_fan.right_slow_solved_wave.downstream_primitive_state
-        velocity_normal_residual = (
-            left_contact_primitive_state.velocity_normal - right_contact_primitive_state.velocity_normal
-        )
-        velocity_transverse_1_residual = (
-            left_contact_primitive_state.velocity_transverse_1 -
-            right_contact_primitive_state.velocity_transverse_1
-        )
-        velocity_transverse_2_residual = (
-            left_contact_primitive_state.velocity_transverse_2 -
-            right_contact_primitive_state.velocity_transverse_2
-        )
-        magnetic_field_transverse_1_residual = (
-            left_contact_primitive_state.magnetic_field_transverse_1 -
-            right_contact_primitive_state.magnetic_field_transverse_1
-        )
-        magnetic_field_transverse_2_residual = (
-            left_contact_primitive_state.magnetic_field_transverse_2 -
-            right_contact_primitive_state.magnetic_field_transverse_2
-        )
-        return numpy.array(
-            [
-                velocity_normal_residual,
-                velocity_transverse_1_residual,
-                velocity_transverse_2_residual,
-                magnetic_field_transverse_1_residual,
-                magnetic_field_transverse_2_residual,
-            ],
-        )
-
-    initial_guess = _RiemannParams(
-        left_fast_wave_downstream_pressure=riemann_problem.left_primitive_state.pressure * 1.2,
-        left_rotation_angle=0.0,
-        pressure_star=0.5 *
-        (riemann_problem.left_primitive_state.pressure + riemann_problem.right_primitive_state.pressure),
-        right_rotation_angle=0.0,
-        right_fast_wave_downstream_pressure=riemann_problem.right_primitive_state.pressure * 1.2,
-    )
-    contact_residual_root = scipy_root(
-        compute_contact_residual,
-        x0=_compute_params_vector(riemann_params=initial_guess),
-        method="hybr",
-    )
-    if not contact_residual_root.success:
-        raise RuntimeError(f"riemann-problem root-find did not converge: {contact_residual_root.message}.")
-    solved_fan = build_solved_fan(
-        _RiemannParams.from_params_vector(params_vector=contact_residual_root.x),
-    )
     contact_speed = solved_fan.left_slow_solved_wave.downstream_primitive_state.velocity_normal
     return RiemannSolution(
         riemann_problem=riemann_problem,
@@ -446,6 +473,42 @@ def solve_riemann_problem(
             wave_propagation=solved_fan.right_fast_solved_wave.wave_propagation,
             primitive_state=solved_fan.right_fast_solved_wave.upstream_primitive_state,
         ),
+    )
+
+
+def solve_riemann_problem(
+    *,
+    riemann_problem: RiemannProblem,
+) -> RiemannSolution:
+    """
+    Solve the full 7-wave 1D ideal-MHD Riemann problem, root-finding the 5
+    parameters that pin down the fan; whether each fast/slow wave is a shock or
+    a rarefaction falls out of the solve, not assumed up front (see `_solve_wave`).
+    """
+    initial_guess = _build_initial_guess(riemann_problem=riemann_problem)
+
+    def compute_contact_residual_from_vector(
+        params_vector: _ParamsVector,
+    ) -> NDArray[Any]:
+        return _compute_contact_residual(
+            riemann_problem=riemann_problem,
+            riemann_params=_RiemannParams.from_params_vector(params_vector=params_vector),
+        )
+
+    contact_residual_root = scipy_root(
+        fun=compute_contact_residual_from_vector,
+        x0=_compute_params_vector(riemann_params=initial_guess),
+        method="hybr",
+    )
+    if not contact_residual_root.success:
+        raise RuntimeError(f"riemann-problem root-find did not converge: {contact_residual_root.message}.")
+    solved_fan = _build_solved_fan(
+        riemann_problem=riemann_problem,
+        riemann_params=_RiemannParams.from_params_vector(params_vector=contact_residual_root.x),
+    )
+    return _build_riemann_solution(
+        riemann_problem=riemann_problem,
+        solved_fan=solved_fan,
     )
 
 

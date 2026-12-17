@@ -252,8 +252,8 @@ def plot_wave_grid(
     ridge_amplitude = AMPLITUDE_SCALE * ridge_spacing
     colormap = colormaps[COLORMAP_NAME]
     figure, axes = mpl_plot.subplots(
-        2,
-        4,
+        nrows=2,
+        ncols=4,
         figsize=(17, 10),
         sharex=True,
     )
@@ -277,7 +277,10 @@ def plot_wave_grid(
                 zorder=ridge_index,
             )
         axis.set_yticks([])
-        axis.set_ylim(0, 1)
+        axis.set_ylim(
+            bottom=0,
+            top=1,
+        )
         axis.text(
             0.5,
             0.975,
@@ -301,13 +304,21 @@ def plot_wave_grid(
 ##
 
 
-def main():
+def main() -> None:
     riemann_problem = build_ryu_jones_2a_problem()
     print("Solving the Riemann problem...")
     riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=riemann_problem)
     print("Sampling every quantity at each time...")
-    positions = numpy.linspace(0.0, 1.0, NUM_POSITIONS)
-    times = numpy.linspace(TIME_MIN, TIME_MAX, NUM_TIMES)
+    positions = numpy.linspace(
+        start=0.0,
+        stop=1.0,
+        num=NUM_POSITIONS,
+    )
+    times = numpy.linspace(
+        start=TIME_MIN,
+        stop=TIME_MAX,
+        num=NUM_TIMES,
+    )
     profile_evolutions = sample_profile_evolutions(
         riemann_solution=riemann_solution,
         positions=positions,

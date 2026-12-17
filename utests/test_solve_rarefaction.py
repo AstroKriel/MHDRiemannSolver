@@ -38,6 +38,7 @@ _RIGHT_PRIMITIVE_STATE = mhd_state.PrimitiveState(
 )
 _MAGNETIC_FIELD_NORMAL = 0.5641895835477562
 _GAMMA = 5.0 / 3.0
+_WEAK_WAVE_PRESSURE_JUMP = 1e-4
 
 ##
 ## === TEST SUITE
@@ -48,7 +49,7 @@ class TestEigensystem_MatchesAnalyticWaveSpeeds(unittest.TestCase):
 
     def test_eigenvalues_match_fast_slow_alfven_entropy_speeds(
         self,
-    ):
+    ) -> None:
         """
         The numerically-built primitive Jacobian's eigenvalues must reproduce the
         7 standard MHD characteristic speeds exactly, `u` and `u +/- c_alfven`
@@ -84,14 +85,18 @@ class TestEigensystem_MatchesAnalyticWaveSpeeds(unittest.TestCase):
             gamma=_GAMMA,
         )
         for expected_value, got_value in zip(expected, sorted(primitive_eigensystem.eigenvalues)):
-            self.assertAlmostEqual(got_value, expected_value, places=6)
+            self.assertAlmostEqual(
+                got_value,
+                expected_value,
+                places=6,
+            )
 
 
 class TestEigensystem_IsentropicConsistency(unittest.TestCase):
 
     def test_fast_family_density_component_matches_isentropic_slope(
         self,
-    ):
+    ) -> None:
         """
         A genuine MHD fast/slow eigenvector must satisfy `d(density)/dp = density
         / (gamma * pressure)` exactly: entropy is conserved along these
@@ -120,19 +125,18 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
 
     def test_weak_fast_rarefaction_converges_to_weak_fast_shock(
         self,
-    ):
+    ) -> None:
         """A vanishingly weak rarefaction and shock of the same family must coincide."""
         magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
-        delta_pressure = 1e-4
         rarefaction_primitive_state = solve_rarefaction.solve_rarefaction(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure - delta_pressure,
+            pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure - _WEAK_WAVE_PRESSURE_JUMP,
             wave_family=mhd_state.WaveFamilies.Fast,
             wave_speed_sign=-1.0,
         )
@@ -140,7 +144,7 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure - delta_pressure,
+            pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure - _WEAK_WAVE_PRESSURE_JUMP,
             initial_relative_speed_guess=magnetosonic_speeds.c_fast,
         )
         self.assertAlmostEqual(
@@ -161,18 +165,17 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
 
     def test_weak_slow_rarefaction_converges_to_weak_slow_shock(
         self,
-    ):
+    ) -> None:
         magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
-        delta_pressure = 1e-4
         rarefaction_primitive_state = solve_rarefaction.solve_rarefaction(
             upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            pressure_downstream=_RIGHT_PRIMITIVE_STATE.pressure + delta_pressure,
+            pressure_downstream=_RIGHT_PRIMITIVE_STATE.pressure + _WEAK_WAVE_PRESSURE_JUMP,
             wave_family=mhd_state.WaveFamilies.Slow,
             wave_speed_sign=1.0,
         )
@@ -180,7 +183,7 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            pressure_downstream=_RIGHT_PRIMITIVE_STATE.pressure + delta_pressure,
+            pressure_downstream=_RIGHT_PRIMITIVE_STATE.pressure + _WEAK_WAVE_PRESSURE_JUMP,
             initial_relative_speed_guess=-magnetosonic_speeds.c_slow,
         )
         self.assertAlmostEqual(
