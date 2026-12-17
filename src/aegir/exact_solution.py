@@ -7,7 +7,11 @@
 ## stdlib
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Self, TypeAlias
+from typing import (
+    Any,
+    Self,
+    TypeAlias,
+)
 
 ## third-party
 import numpy
@@ -15,11 +19,22 @@ from numpy.typing import NDArray
 from scipy.optimize import root as scipy_root
 
 ## local
-from aegir import mhd_state, rotational_discontinuity, solve_rarefaction, solve_shock
-from aegir.mhd_state import PrimitiveState, WaveFamily
+from aegir import (
+    mhd_state,
+    rotational_discontinuity,
+    solve_rarefaction,
+    solve_shock,
+)
 
 ##
-## === WAVE PROPAGATION
+## === TYPE ALIASES
+##
+
+## flattened, positionally-fixed encoding of a `_RiemannParams`, for `scipy.optimize.root`
+_ParamsVector: TypeAlias = NDArray[Any]
+
+##
+## === DATA TYPES
 ##
 
 
@@ -58,7 +73,78 @@ class Wave:
     """
 
     wave_propagation: WavePropagation
-    state: PrimitiveState
+    state: mhd_state.PrimitiveState
+
+
+@dataclass(frozen=True)
+class _WaveRegions:
+    """
+    The 6 solved waves of the fan, each paired with the constant state
+    immediately to its right; the caller-given `left_state`/`right_state`
+    boundaries, and the contact wave (synthesized afterwards from
+    `left_slow_wave`), are not included here.
+    """
+
+    left_fast_wave: Wave
+    left_rotation_discontinuity: Wave
+    left_slow_wave: Wave
+    contact_state: mhd_state.PrimitiveState
+    right_slow_wave: Wave
+    right_rotation_discontinuity: Wave
+    right_fast_wave: Wave
+
+
+@dataclass(frozen=True)
+class RiemannSolution:
+    """
+    The fully-resolved 1D ideal-MHD Riemann fan.
+
+    Fields
+    ---
+    - `left_state`:
+        The given left state.
+
+    - `left_fast_wave`, `left_rotation_discontinuity`, `left_slow_wave`,
+      `contact`, `right_slow_wave`, `right_rotation_discontinuity`,
+      `right_fast_wave`:
+        The 7 waves, left to right; each pairs a `WavePropagation` with the
+        constant state immediately to its right (`right_fast_wave.state` is
+        the given right state).
+    """
+
+    left_state: mhd_state.PrimitiveState
+    left_fast_wave: Wave
+    left_rotation_discontinuity: Wave
+    left_slow_wave: Wave
+    contact: Wave
+    right_slow_wave: Wave
+    right_rotation_discontinuity: Wave
+    right_fast_wave: Wave
+
+
+@dataclass(frozen=True)
+class _RiemannParams:
+    """The 5 free parameters root-found to pin down the fan."""
+
+    left_fast_wave_downstream_pressure: float
+    left_rotation_angle: float
+    pressure_star: float
+    right_rotation_angle: float
+    right_fast_wave_downstream_pressure: float
+
+    @classmethod
+    def from_params_vector(
+        cls,
+        *,
+        params_vector: _ParamsVector,
+    ) -> Self:
+        return cls(
+            left_fast_wave_downstream_pressure=params_vector[0],
+            left_rotation_angle=params_vector[1],
+            pressure_star=params_vector[2],
+            right_rotation_angle=params_vector[3],
+            right_fast_wave_downstream_pressure=params_vector[4],
+        )
 
 
 ##
@@ -68,13 +154,13 @@ class Wave:
 
 def _solve_wave(
     *,
-    upstream_state: PrimitiveState,
+    upstream_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
     pressure_downstream: float,
-    wave_family: WaveFamily,
+    wave_family: mhd_state.WaveFamily,
     wave_speed_sign: float,
-) -> tuple[PrimitiveState, WavePropagation]:
+) -> tuple[mhd_state.PrimitiveState, WavePropagation]:
     """
     Solve one fast/slow wave, dispatching to a shock or a rarefaction by the
     sign of `pressure_downstream - upstream_state.pressure`.
@@ -84,7 +170,7 @@ def _solve_wave(
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
-    c_upstream = c_fast_upstream if wave_family == WaveFamily.Fast else c_slow_upstream
+    c_upstream = c_fast_upstream if wave_family == mhd_state.WaveFamily.Fast else c_slow_upstream
     ## pressure downstream > upstream -> compression (shock);
     ## pressure upstream > downstream -> isentropic expansion (rarefaction)
     if pressure_downstream > upstream_state.pressure:
@@ -113,7 +199,7 @@ def _solve_wave(
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
-    c_downstream = c_fast_downstream if wave_family == WaveFamily.Fast else c_slow_downstream
+    c_downstream = c_fast_downstream if wave_family == mhd_state.WaveFamily.Fast else c_slow_downstream
     head_speed = upstream_state.velocity_normal + wave_speed_sign * c_upstream
     tail_speed = downstream_state.velocity_normal + wave_speed_sign * c_downstream
     return downstream_state, WavePropagation(
@@ -125,7 +211,7 @@ def _solve_wave(
 
 def _compute_rotation_discontinuity_propagation(
     *,
-    upstream_state: PrimitiveState,
+    upstream_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     rotation_sign: float,
 ) -> WavePropagation:
@@ -141,92 +227,8 @@ def _compute_rotation_discontinuity_propagation(
 
 
 ##
-## === WAVE REGIONS
+## === COUPLED SOLVE
 ##
-
-
-@dataclass(frozen=True)
-class _WaveRegions:
-    """
-    The 6 solved waves of the fan, each paired with the constant state
-    immediately to its right; the caller-given `left_state`/`right_state`
-    boundaries, and the contact wave (synthesized afterwards from
-    `left_slow_wave`), are not included here.
-    """
-
-    left_fast_wave: Wave
-    left_rotation_discontinuity: Wave
-    left_slow_wave: Wave
-    contact_state: PrimitiveState
-    right_slow_wave: Wave
-    right_rotation_discontinuity: Wave
-    right_fast_wave: Wave
-
-
-##
-## === RIEMANN SOLUTION
-##
-
-
-@dataclass(frozen=True)
-class RiemannSolution:
-    """
-    The fully-resolved 1D ideal-MHD Riemann fan.
-
-    Fields
-    ---
-    - `left_state`:
-        The given left state.
-
-    - `left_fast_wave`, `left_rotation_discontinuity`, `left_slow_wave`,
-      `contact`, `right_slow_wave`, `right_rotation_discontinuity`,
-      `right_fast_wave`:
-        The 7 waves, left to right; each pairs a `WavePropagation` with the
-        constant state immediately to its right (`right_fast_wave.state` is
-        the given right state).
-    """
-
-    left_state: PrimitiveState
-    left_fast_wave: Wave
-    left_rotation_discontinuity: Wave
-    left_slow_wave: Wave
-    contact: Wave
-    right_slow_wave: Wave
-    right_rotation_discontinuity: Wave
-    right_fast_wave: Wave
-
-
-##
-## === RIEMANN PARAMETERS
-##
-
-## flattened, positionally-fixed encoding of a `_RiemannParams`, for `scipy.optimize.root`
-_ParamsVector: TypeAlias = NDArray[Any]
-
-
-@dataclass(frozen=True)
-class _RiemannParams:
-    """The 5 free parameters root-found to pin down the fan."""
-
-    left_fast_wave_downstream_pressure: float
-    left_rotation_angle: float
-    pressure_star: float
-    right_rotation_angle: float
-    right_fast_wave_downstream_pressure: float
-
-    @classmethod
-    def from_params_vector(
-        cls,
-        *,
-        params_vector: _ParamsVector,
-    ) -> Self:
-        return cls(
-            left_fast_wave_downstream_pressure=params_vector[0],
-            left_rotation_angle=params_vector[1],
-            pressure_star=params_vector[2],
-            right_rotation_angle=params_vector[3],
-            right_fast_wave_downstream_pressure=params_vector[4],
-        )
 
 
 def _as_params_vector(
@@ -245,15 +247,10 @@ def _as_params_vector(
     )
 
 
-##
-## === COUPLED SOLVE
-##
-
-
 def solve_riemann_problem(
     *,
-    left_state: PrimitiveState,
-    right_state: PrimitiveState,
+    left_state: mhd_state.PrimitiveState,
+    right_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
 ) -> RiemannSolution:
@@ -275,7 +272,7 @@ def solve_riemann_problem(
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             pressure_downstream=riemann_params.left_fast_wave_downstream_pressure,
-            wave_family=WaveFamily.Fast,
+            wave_family=mhd_state.WaveFamily.Fast,
             wave_speed_sign=-1.0,
         )
         left_rotation_discontinuity_downstream_state = rotational_discontinuity.apply_rotation(
@@ -293,7 +290,7 @@ def solve_riemann_problem(
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             pressure_downstream=riemann_params.pressure_star,
-            wave_family=WaveFamily.Slow,
+            wave_family=mhd_state.WaveFamily.Slow,
             wave_speed_sign=-1.0,
         )
         right_fast_wave_downstream_state, right_fast_wave_propagation = _solve_wave(
@@ -301,7 +298,7 @@ def solve_riemann_problem(
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             pressure_downstream=riemann_params.right_fast_wave_downstream_pressure,
-            wave_family=WaveFamily.Fast,
+            wave_family=mhd_state.WaveFamily.Fast,
             wave_speed_sign=1.0,
         )
         right_rotation_discontinuity_downstream_state = rotational_discontinuity.apply_rotation(
@@ -319,7 +316,7 @@ def solve_riemann_problem(
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             pressure_downstream=riemann_params.pressure_star,
-            wave_family=WaveFamily.Slow,
+            wave_family=mhd_state.WaveFamily.Slow,
             wave_speed_sign=1.0,
         )
         return _WaveRegions(
@@ -428,7 +425,7 @@ def sample_snapshot(
     positions: NDArray[Any],
     time: float,
     discontinuity_position: float = 0.0,
-) -> list[PrimitiveState]:
+) -> list[mhd_state.PrimitiveState]:
     """
     Sample `riemann_solution` at each position in `positions` at `time`, with
     the initial discontinuity at `discontinuity_position`.
@@ -445,7 +442,7 @@ def sample_snapshot(
         riemann_solution.right_rotation_discontinuity,
         riemann_solution.right_fast_wave,
     ]
-    snapshot: list[PrimitiveState] = []
+    snapshot: list[mhd_state.PrimitiveState] = []
     for position in positions:
         self_similar_speed = (position - discontinuity_position) / time
         state = riemann_solution.left_state

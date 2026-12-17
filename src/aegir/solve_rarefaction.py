@@ -5,7 +5,11 @@
 ##
 
 ## stdlib
-from typing import Any, Callable, TypeAlias
+from typing import (
+    Any,
+    Callable,
+    TypeAlias,
+)
 
 ## third-party
 import numpy
@@ -14,7 +18,6 @@ from scipy.integrate import solve_ivp as scipy_solve_ivp
 
 ## local
 from aegir import mhd_state
-from aegir.mhd_state import PrimitiveState, WaveFamily
 
 ##
 ## === TYPE ALIASES
@@ -23,13 +26,14 @@ from aegir.mhd_state import PrimitiveState, WaveFamily
 PrimitiveVector: TypeAlias = NDArray[Any]
 
 ##
-## === PRIMITIVE-VARIABLE EIGENSYSTEM (BUILT NUMERICALLY, NOT HAND-DERIVED)
+## === PRIMITIVE-VARIABLE EIGENSYSTEM
+## built numerically, not hand-derived.
 ##
 
 
 def _as_primitive_vector(
     *,
-    state: PrimitiveState,
+    state: mhd_state.PrimitiveState,
 ) -> PrimitiveVector:
     """Return `state` flattened to a `PrimitiveVector`."""
     return numpy.array(
@@ -48,8 +52,8 @@ def _as_primitive_vector(
 def _state_from_primitive_vector(
     *,
     primitive_vector: PrimitiveVector,
-) -> PrimitiveState:
-    return PrimitiveState(
+) -> mhd_state.PrimitiveState:
+    return mhd_state.PrimitiveState(
         density=primitive_vector[0],
         velocity_normal=primitive_vector[1],
         velocity_transverse_1=primitive_vector[2],
@@ -80,7 +84,7 @@ def _compute_jacobian(
 
 def _compute_primitive_eigensystem(
     *,
-    state: PrimitiveState,
+    state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
 ) -> tuple[NDArray[Any], NDArray[Any]]:
@@ -124,7 +128,7 @@ def _compute_primitive_eigensystem(
 
 def _select_rarefaction_direction(
     *,
-    state: PrimitiveState,
+    state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
     target_eigenvalue: float,
@@ -152,13 +156,13 @@ def _select_rarefaction_direction(
 
 def solve_rarefaction(
     *,
-    upstream_state: PrimitiveState,
+    upstream_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
     pressure_downstream: float,
-    wave_family: WaveFamily,
+    wave_family: mhd_state.WaveFamily,
     wave_speed_sign: float,
-) -> PrimitiveState:
+) -> mhd_state.PrimitiveState:
     """
     Integrate the fast/slow simple-wave ODE from `upstream_state` to `pressure_downstream`;
     density follows the upstream entropy algebraically, since the wave is isentropic.
@@ -173,7 +177,7 @@ def solve_rarefaction(
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
-    c_upstream = c_fast if wave_family == WaveFamily.Fast else c_slow
+    c_upstream = c_fast if wave_family == mhd_state.WaveFamily.Fast else c_slow
     target_eigenvalue = upstream_state.velocity_normal + wave_speed_sign * c_upstream
     entropy_constant = upstream_state.pressure / upstream_state.density**gamma
 
@@ -182,7 +186,7 @@ def solve_rarefaction(
         state_vector: NDArray[Any],
     ) -> NDArray[Any]:
         density = (pressure / entropy_constant)**(1.0 / gamma)
-        state = PrimitiveState(
+        state = mhd_state.PrimitiveState(
             density=density,
             velocity_normal=state_vector[0],
             velocity_transverse_1=state_vector[1],
@@ -220,7 +224,7 @@ def solve_rarefaction(
         raise RuntimeError(f"rarefaction ode integration failed: {rarefaction_ode_solution.message}.")
     final_state_vector = rarefaction_ode_solution.y[:, -1]
     density_downstream = (pressure_downstream / entropy_constant)**(1.0 / gamma)
-    return PrimitiveState(
+    return mhd_state.PrimitiveState(
         density=density_downstream,
         velocity_normal=final_state_vector[0],
         velocity_transverse_1=final_state_vector[1],

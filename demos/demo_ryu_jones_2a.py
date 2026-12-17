@@ -13,14 +13,14 @@ from typing import Any
 import matplotlib.pyplot as mpl_plot
 import numpy
 from matplotlib import colormaps
-from matplotlib.figure import Figure
+from matplotlib import figure as mpl_figure
 from numpy.typing import NDArray
 
 ## local
 from aegir import exact_solution, mhd_state
 
 ##
-## === PROFILE EVOLUTION
+## === DATA TYPES
 ##
 
 
@@ -95,7 +95,6 @@ NUM_TIMES = 10
 ## Edit this section to change how the ridgeline wave is drawn.
 ##
 
-
 BOTTOM_MARGIN = 0.05
 TOP_MARGIN = 0.15
 AMPLITUDE_SCALE = 0.5
@@ -104,7 +103,7 @@ LINEWIDTH = 2.0
 COLORMAP_NAME = "viridis"
 
 ##
-## === HELPER FUNCTIONS
+## === SAMPLING
 ##
 
 
@@ -118,28 +117,32 @@ def extract_profile_evolutions(
         ProfileEvolution(
             label=r"gas density",
             values_by_time=[
-                numpy.array([snapshot_state.density for snapshot_state in snapshot])
+                numpy.array([snapshot_state.density
+                             for snapshot_state in snapshot])
                 for snapshot in snapshots_by_time
             ],
         ),
         ProfileEvolution(
             label=r"velocity normal-component",
             values_by_time=[
-                numpy.array([snapshot_state.velocity_normal for snapshot_state in snapshot])
+                numpy.array([snapshot_state.velocity_normal
+                             for snapshot_state in snapshot])
                 for snapshot in snapshots_by_time
             ],
         ),
         ProfileEvolution(
             label=r"velocity $\perp_1$ component",
             values_by_time=[
-                numpy.array([snapshot_state.velocity_transverse_1 for snapshot_state in snapshot])
+                numpy.array([snapshot_state.velocity_transverse_1
+                             for snapshot_state in snapshot])
                 for snapshot in snapshots_by_time
             ],
         ),
         ProfileEvolution(
             label=r"velocity $\perp_2$ component",
             values_by_time=[
-                numpy.array([snapshot_state.velocity_transverse_2 for snapshot_state in snapshot])
+                numpy.array([snapshot_state.velocity_transverse_2
+                             for snapshot_state in snapshot])
                 for snapshot in snapshots_by_time
             ],
         ),
@@ -147,7 +150,8 @@ def extract_profile_evolutions(
         ProfileEvolution(
             label=r"gas pressure",
             values_by_time=[
-                numpy.array([snapshot_state.pressure for snapshot_state in snapshot])
+                numpy.array([snapshot_state.pressure
+                             for snapshot_state in snapshot])
                 for snapshot in snapshots_by_time
             ],
         ),
@@ -168,14 +172,16 @@ def extract_profile_evolutions(
         ProfileEvolution(
             label=r"magnetic $\perp_1$ component",
             values_by_time=[
-                numpy.array([snapshot_state.magnetic_field_transverse_1 for snapshot_state in snapshot])
+                numpy.array([snapshot_state.magnetic_field_transverse_1
+                             for snapshot_state in snapshot])
                 for snapshot in snapshots_by_time
             ],
         ),
         ProfileEvolution(
             label=r"magnetic $\perp_2$ component",
             values_by_time=[
-                numpy.array([snapshot_state.magnetic_field_transverse_2 for snapshot_state in snapshot])
+                numpy.array([snapshot_state.magnetic_field_transverse_2
+                             for snapshot_state in snapshot])
                 for snapshot in snapshots_by_time
             ],
         ),
@@ -200,12 +206,17 @@ def sample_profile_evolutions(
     return extract_profile_evolutions(snapshots_by_time=snapshots_by_time)
 
 
+##
+## === PLOTTING
+##
+
+
 def plot_wave_grid(
     *,
     profile_evolutions: list[ProfileEvolution],
     positions: NDArray[Any],
     times: NDArray[Any],
-) -> Figure:
+) -> mpl_figure.Figure:
     """Return a 2x4 grid figure, one ridgeline wave panel per quantity in `profile_evolutions`."""
     mpl_plot.rcParams.update(
         {
@@ -220,7 +231,12 @@ def plot_wave_grid(
     ridge_spacing = (1.0 - BOTTOM_MARGIN - TOP_MARGIN) / (num_times - 1)
     ridge_amplitude = AMPLITUDE_SCALE * ridge_spacing
     cmap = colormaps[COLORMAP_NAME]
-    fig, axs = mpl_plot.subplots(2, 4, figsize=(15, 10), sharex=True)
+    fig, axs = mpl_plot.subplots(
+        2,
+        4,
+        figsize=(15, 10),
+        sharex=True,
+    )
     for ax, profile_evolution in zip(axs.flatten(), profile_evolutions):
         ## anchor the scale on the first (t=0) and last (t=end) snapshots, not the global extrema
         value_min = profile_evolution.values_by_time[0].min()

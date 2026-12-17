@@ -11,14 +11,17 @@ import unittest
 import numpy
 
 ## local
-from aegir import rankine_hugoniot, rotational_discontinuity
-from aegir.mhd_state import PrimitiveState
+from aegir import (
+    mhd_state,
+    rankine_hugoniot,
+    rotational_discontinuity,
+)
 
 ##
-## === FIXTURES
+## === CONSTANTS
 ##
 
-_LEFT_STATE = PrimitiveState(
+_LEFT_STATE = mhd_state.PrimitiveState(
     density=1.08,
     velocity_normal=1.2,
     velocity_transverse_1=0.01,
@@ -27,7 +30,7 @@ _LEFT_STATE = PrimitiveState(
     magnetic_field_transverse_2=0.5641895835477562,
     pressure=0.95,
 )
-_RIGHT_STATE = PrimitiveState(
+_RIGHT_STATE = mhd_state.PrimitiveState(
     density=1.0,
     velocity_normal=0.0,
     velocity_transverse_1=0.0,

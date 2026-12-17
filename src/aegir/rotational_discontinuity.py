@@ -8,7 +8,7 @@
 import numpy
 
 ## local
-from aegir.mhd_state import PrimitiveState
+from aegir import mhd_state
 
 ##
 ## === ROTATIONAL (ALFVEN) DISCONTINUITY
@@ -32,10 +32,10 @@ def rotate_transverse_field(
 
 def apply_rotation(
     *,
-    upstream_state: PrimitiveState,
+    upstream_state: mhd_state.PrimitiveState,
     angle: float,
     rotation_sign: float,
-) -> PrimitiveState:
+) -> mhd_state.PrimitiveState:
     """
     Apply a rotational discontinuity to `upstream_state`, rotating its transverse field
     by `angle` radians; density, pressure, and normal velocity are preserved.
@@ -63,7 +63,7 @@ def apply_rotation(
         upstream_state.velocity_transverse_2 +
         rotation_sign * delta_magnetic_field_transverse_2 * inverse_sqrt_density
     )
-    return PrimitiveState(
+    return mhd_state.PrimitiveState(
         density=upstream_state.density,
         velocity_normal=upstream_state.velocity_normal,
         velocity_transverse_1=velocity_transverse_1_downstream,

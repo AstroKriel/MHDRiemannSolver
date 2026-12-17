@@ -20,18 +20,13 @@ from numpy.typing import NDArray
 ConservedVector: TypeAlias = NDArray[Any]
 
 ##
-## === WAVE FAMILY
+## === DATA TYPES
 ##
 
 
 class WaveFamily(str, Enum):
     Fast = "fast"
     Slow = "slow"
-
-
-##
-## === PRIMITIVE STATE
-##
 
 
 @dataclass(frozen=True)

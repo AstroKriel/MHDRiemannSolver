@@ -6,7 +6,11 @@
 
 ## stdlib
 from dataclasses import dataclass
-from typing import Any, Self, TypeAlias
+from typing import (
+    Any,
+    Self,
+    TypeAlias,
+)
 
 ## third-party
 import numpy
@@ -14,8 +18,38 @@ from numpy.typing import NDArray
 from scipy.optimize import root as scipy_root
 
 ## local
-from aegir import rankine_hugoniot
-from aegir.mhd_state import PrimitiveState
+from aegir import mhd_state, rankine_hugoniot
+
+##
+## === TYPE ALIASES
+##
+
+## flattened, positionally-fixed encoding of a `_ShockParams`, for `scipy.optimize.root`
+_ShockParamsVector: TypeAlias = NDArray[Any]
+
+##
+## === DATA TYPES
+##
+
+
+@dataclass(frozen=True)
+class _ShockParams:
+    """The 2 free parameters root-found to satisfy the shock jump conditions."""
+
+    mass_flux: float
+    density_downstream: float
+
+    @classmethod
+    def from_params_vector(
+        cls,
+        *,
+        params_vector: _ShockParamsVector,
+    ) -> Self:
+        return cls(
+            mass_flux=params_vector[0],
+            density_downstream=params_vector[1],
+        )
+
 
 ##
 ## === DOWNSTREAM STATE FROM A MASS FLUX
@@ -24,12 +58,12 @@ from aegir.mhd_state import PrimitiveState
 
 def _build_shock_downstream_candidate(
     *,
-    upstream_state: PrimitiveState,
+    upstream_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     mass_flux: float,
     density_downstream: float,
     pressure_downstream: float,
-) -> tuple[PrimitiveState, float]:
+) -> tuple[mhd_state.PrimitiveState, float]:
     """
     Build the candidate downstream state and shock speed implied by a mass flux
     and downstream density, using the algebraic tangential-momentum and
@@ -53,7 +87,7 @@ def _build_shock_downstream_candidate(
     normal_speed_downstream = mass_flux / density_downstream
     shock_speed = upstream_state.velocity_normal - normal_speed_upstream
     velocity_normal_downstream = shock_speed + normal_speed_downstream
-    downstream_state = PrimitiveState(
+    downstream_state = mhd_state.PrimitiveState(
         density=density_downstream,
         velocity_normal=velocity_normal_downstream,
         velocity_transverse_1=velocity_transverse_1_downstream,
@@ -66,30 +100,8 @@ def _build_shock_downstream_candidate(
 
 
 ##
-## === SHOCK PARAMETERS
+## === SHOCK SOLVE
 ##
-
-## flattened, positionally-fixed encoding of a `_ShockParams`, for `scipy.optimize.root`
-_ShockParamsVector: TypeAlias = NDArray[Any]
-
-
-@dataclass(frozen=True)
-class _ShockParams:
-    """The 2 free parameters root-found to satisfy the shock jump conditions."""
-
-    mass_flux: float
-    density_downstream: float
-
-    @classmethod
-    def from_params_vector(
-        cls,
-        *,
-        params_vector: _ShockParamsVector,
-    ) -> Self:
-        return cls(
-            mass_flux=params_vector[0],
-            density_downstream=params_vector[1],
-        )
 
 
 def _as_params_vector(
@@ -103,19 +115,14 @@ def _as_params_vector(
     ])
 
 
-##
-## === SHOCK SOLVE
-##
-
-
 def solve_shock(
     *,
-    upstream_state: PrimitiveState,
+    upstream_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
     pressure_downstream: float,
     initial_relative_speed_guess: float,
-) -> tuple[PrimitiveState, float]:
+) -> tuple[mhd_state.PrimitiveState, float]:
     """
     Solve the MHD shock jump conditions for the downstream state, root-finding
     the mass flux and downstream density that satisfy normal-momentum and

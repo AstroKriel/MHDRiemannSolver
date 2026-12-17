@@ -6,7 +6,6 @@
 
 ## local
 from aegir import mhd_state
-from aegir.mhd_state import ConservedVector, PrimitiveState
 
 ##
 ## === JUMP-CONDITION RESIDUAL
@@ -15,12 +14,12 @@ from aegir.mhd_state import ConservedVector, PrimitiveState
 
 def compute_jump_residual(
     *,
-    upstream_state: PrimitiveState,
-    downstream_state: PrimitiveState,
+    upstream_state: mhd_state.PrimitiveState,
+    downstream_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
     shock_speed: float,
-) -> ConservedVector:
+) -> mhd_state.ConservedVector:
     """
     Residual of the Rankine-Hugoniot jump conditions across a discontinuity moving
     at `shock_speed`: `flux - shock_speed * conserved_vector` must be continuous

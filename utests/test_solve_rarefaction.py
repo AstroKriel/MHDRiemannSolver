@@ -8,14 +8,17 @@
 import unittest
 
 ## local
-from aegir import mhd_state, solve_rarefaction, solve_shock
-from aegir.mhd_state import PrimitiveState, WaveFamily
+from aegir import (
+    mhd_state,
+    solve_rarefaction,
+    solve_shock,
+)
 
 ##
-## === FIXTURES
+## === CONSTANTS
 ##
 
-_LEFT_STATE = PrimitiveState(
+_LEFT_STATE = mhd_state.PrimitiveState(
     density=1.08,
     velocity_normal=1.2,
     velocity_transverse_1=0.01,
@@ -24,7 +27,7 @@ _LEFT_STATE = PrimitiveState(
     magnetic_field_transverse_2=0.5641895835477562,
     pressure=0.95,
 )
-_RIGHT_STATE = PrimitiveState(
+_RIGHT_STATE = mhd_state.PrimitiveState(
     density=1.0,
     velocity_normal=0.0,
     velocity_transverse_1=0.0,
@@ -126,7 +129,7 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             pressure_downstream=_LEFT_STATE.pressure - delta_p,
-            wave_family=WaveFamily.Fast,
+            wave_family=mhd_state.WaveFamily.Fast,
             wave_speed_sign=-1.0,
         )
         shock_state, _ = solve_shock.solve_shock(
@@ -158,7 +161,7 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             pressure_downstream=_RIGHT_STATE.pressure + delta_p,
-            wave_family=WaveFamily.Slow,
+            wave_family=mhd_state.WaveFamily.Slow,
             wave_speed_sign=1.0,
         )
         shock_state, _ = solve_shock.solve_shock(
