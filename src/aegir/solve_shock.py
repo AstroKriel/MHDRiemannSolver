@@ -24,7 +24,6 @@ from aegir import mhd_state, rankine_hugoniot
 ## === TYPE ALIASES
 ##
 
-## flattened, positionally-fixed encoding of a `_ShockParams`, for `scipy.optimize.root`
 _ShockParamsVector: TypeAlias = NDArray[Any]
 
 ##
@@ -73,11 +72,8 @@ def _build_candidate_shock_solution(
     pressure_downstream: float,
 ) -> ShockSolution:
     """
-    Build the candidate downstream state and shock speed implied by a mass flux
-    and downstream density, using the algebraic tangential-momentum and
-    tangential-induction jump relations, which are exact for any `(mass_flux,
-    density_downstream)` pair. Normal-momentum and energy are not enforced here;
-    `solve_shock` root-finds on `(mass_flux, density_downstream)` until they are.
+    Return the shock that `mass_flux` and `density_downstream` imply; the transverse jumps hold exactly,
+    while normal momentum and energy are left to the root-find in `solve_shock`.
     """
     field_ratio = (mass_flux**2 / upstream_primitive_state.density -
                    magnetic_field_normal**2) / (mass_flux**2 / density_downstream - magnetic_field_normal**2)
@@ -136,7 +132,7 @@ def _compute_shock_jump_residual(
     pressure_downstream: float,
     shock_params: _ShockParams,
 ) -> NDArray[Any]:
-    """Return the normal-momentum and energy jump residuals of the candidate shock that `shock_params` implies."""
+    """Return the normal-momentum and energy jump residuals of the shock that `shock_params` implies."""
     candidate_shock_solution = _build_candidate_shock_solution(
         upstream_primitive_state=upstream_primitive_state,
         magnetic_field_normal=magnetic_field_normal,
@@ -163,17 +159,15 @@ def solve_shock(
     initial_relative_speed_guess: float,
 ) -> ShockSolution:
     """
-    Solve the MHD shock jump conditions for the downstream state, root-finding
-    the mass flux and downstream density that satisfy normal-momentum and
-    energy conservation.
+    Solve the MHD shock jump conditions for the downstream state; root-finds the mass flux and downstream
+    density that conserve normal momentum and energy.
 
     Parameters
     ---
     - `initial_relative_speed_guess`:
-        Seeds the search: the upstream normal speed relative to the shock. Use
-        `+c_fast`/`+c_slow` if `upstream_primitive_state` is the left state of this wave,
-        `-c_fast`/`-c_slow` if it's the right state; the sign fixes which shock
-        branch is found.
+        Upstream normal speed relative to the shock; `+c_fast` or `+c_slow` when `upstream_primitive_state`
+        is the left state of the wave, `-c_fast` or `-c_slow` when it is the right; the sign picks the shock
+        branch.
     """
     initial_mass_flux = upstream_primitive_state.density * initial_relative_speed_guess
     initial_density_downstream = upstream_primitive_state.density * (

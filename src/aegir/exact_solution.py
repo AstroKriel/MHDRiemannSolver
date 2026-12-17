@@ -36,7 +36,6 @@ _INITIAL_FAST_WAVE_PRESSURE_RATIO: float = 1.2
 ## === TYPE ALIASES
 ##
 
-## flattened, positionally-fixed encoding of a `_RiemannParams`, for `scipy.optimize.root`
 _ParamsVector: TypeAlias = NDArray[Any]
 
 ##
@@ -72,11 +71,7 @@ class WavePropagation:
 
 @dataclass(frozen=True)
 class Wave:
-    """
-    One wave of the fan, paired with the constant state immediately to its
-    right (i.e. reached once the self-similar speed exceeds
-    `wave_propagation.head_speed`).
-    """
+    """One wave of the fan, paired with the constant state to its right."""
 
     wave_propagation: WavePropagation
     primitive_state: mhd_state.PrimitiveState
@@ -199,8 +194,6 @@ def _solve_wave(
         gamma=gamma,
     )
     c_upstream = upstream_magnetosonic_speeds.get_speed(wave_family=wave_family)
-    ## pressure downstream > upstream -> compression (shock);
-    ## pressure upstream > downstream -> isentropic expansion (rarefaction)
     if pressure_downstream > upstream_primitive_state.pressure:
         shock_solution = solve_shock.solve_shock(
             upstream_primitive_state=upstream_primitive_state,
@@ -298,8 +291,8 @@ def _compute_left_rotation_sign(
     magnetic_field_normal: float,
 ) -> float:
     """
-    Return the rotation sign of the left rotational discontinuity, fixed by the eigenvalue
-    ordering u-|bx|/sqrt(rho) < ... < u+|bx|/sqrt(rho); the right one takes the opposite sign.
+    Return the rotation sign of the left rotational discontinuity, fixed by the eigenvalue ordering
+    `v_0 - |b_0| / sqrt(rho) < ... < v_0 + |b_0| / sqrt(rho)`; the right one takes the opposite sign.
     """
     if magnetic_field_normal >= 0.0:
         return 1.0
@@ -392,7 +385,7 @@ def _compute_contact_residual(
     riemann_problem: RiemannProblem,
     riemann_params: _RiemannParams,
 ) -> NDArray[Any]:
-    """Zero exactly when the left- and right-solved fans agree at the contact discontinuity."""
+    """Return the velocity and transverse-field jumps at the contact; zero when both fan halves agree."""
     solved_fan = _build_solved_fan(
         riemann_problem=riemann_problem,
         riemann_params=riemann_params,
@@ -481,9 +474,8 @@ def solve_riemann_problem(
     riemann_problem: RiemannProblem,
 ) -> RiemannSolution:
     """
-    Solve the full 7-wave 1D ideal-MHD Riemann problem, root-finding the 5
-    parameters that pin down the fan; whether each fast/slow wave is a shock or
-    a rarefaction falls out of the solve, not assumed up front (see `_solve_wave`).
+    Solve the 7-wave 1D ideal-MHD Riemann problem by root-finding the 5 parameters that pin down the fan;
+    each fast and slow wave becomes a shock or a rarefaction as the solve finds, not by assumption.
     """
     initial_guess = _build_initial_guess(riemann_problem=riemann_problem)
 

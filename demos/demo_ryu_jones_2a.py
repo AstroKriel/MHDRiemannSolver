@@ -42,10 +42,6 @@ class ProfileEvolution:
 ##
 ## === PROBLEM SETUP
 ##
-## Edit this section to point the demo at a different Riemann problem: the
-## left/right states either side of the discontinuity, the (constant) normal
-## field, and the equation of state.
-##
 
 
 def build_ryu_jones_2a_problem() -> exact_solution.RiemannProblem:
@@ -77,12 +73,7 @@ def build_ryu_jones_2a_problem() -> exact_solution.RiemannProblem:
 ##
 ## === SAMPLING SETUP
 ##
-## Edit this section to change where/when the (self-similar) solution is
-## sampled: spatial resolution, the discontinuity's position in that domain,
-## and the range of times shown as ridges.
-##
 
-## off-center: the fan is asymmetric (the right-going fast wave outruns the left-going one)
 DISCONTINUITY_POSITION = 0.35
 NUM_POSITIONS = 1001
 TIME_MIN = 1e-9
@@ -91,8 +82,6 @@ NUM_TIMES = 10
 
 ##
 ## === PLOT STYLE
-##
-## Edit this section to change how the ridgeline wave is drawn.
 ##
 
 BOTTOM_MARGIN = 0.05
@@ -112,7 +101,7 @@ def extract_profile_evolutions(
     riemann_problem: exact_solution.RiemannProblem,
     snapshots_by_time: list[list[mhd_state.PrimitiveState]],
 ) -> list[ProfileEvolution]:
-    """Return one `ProfileEvolution` per quantity, each holding its values at every snapshot in `snapshots_by_time`."""
+    """Return one `ProfileEvolution` per quantity, with its values at each snapshot in `snapshots_by_time`."""
     return [
         ## row 1: density, then velocity components
         ProfileEvolution(
@@ -124,7 +113,7 @@ def extract_profile_evolutions(
             ],
         ),
         ProfileEvolution(
-            label=r"velocity normal-component",
+            label=r"velocity $v_0$",
             values_by_time=[
                 numpy.array(
                     [_snapshot_primitive_state.velocity_normal for _snapshot_primitive_state in _snapshot],
@@ -132,7 +121,7 @@ def extract_profile_evolutions(
             ],
         ),
         ProfileEvolution(
-            label=r"velocity $\perp_1$ component",
+            label=r"velocity $v_1$",
             values_by_time=[
                 numpy.array(
                     [
@@ -144,7 +133,7 @@ def extract_profile_evolutions(
             ],
         ),
         ProfileEvolution(
-            label=r"velocity $\perp_2$ component",
+            label=r"velocity $v_2$",
             values_by_time=[
                 numpy.array(
                     [
@@ -179,7 +168,7 @@ def extract_profile_evolutions(
             ],
         ),
         ProfileEvolution(
-            label=r"magnetic $\perp_1$ component",
+            label=r"magnetic field $b_1$",
             values_by_time=[
                 numpy.array(
                     [
@@ -191,7 +180,7 @@ def extract_profile_evolutions(
             ],
         ),
         ProfileEvolution(
-            label=r"magnetic $\perp_2$ component",
+            label=r"magnetic field $b_2$",
             values_by_time=[
                 numpy.array(
                     [
@@ -247,7 +236,6 @@ def plot_wave_grid(
         },
     )
     num_times = len(times)
-    ## spacing between ridge baselines, sized so the whole stack fits in [BOTTOM_MARGIN, 1 - TOP_MARGIN]
     ridge_spacing = (1.0 - BOTTOM_MARGIN - TOP_MARGIN) / (num_times - 1)
     ridge_amplitude = AMPLITUDE_SCALE * ridge_spacing
     colormap = colormaps[COLORMAP_NAME]
@@ -258,7 +246,6 @@ def plot_wave_grid(
         sharex=True,
     )
     for axis, profile_evolution in zip(axes.flatten(), profile_evolutions):
-        ## anchor the scale on the first (t=0) and last (t=end) snapshots, not the global extrema
         value_min = profile_evolution.values_by_time[0].min()
         value_max = profile_evolution.values_by_time[-1].max()
         value_span = value_max - value_min

@@ -7,6 +7,7 @@
 ## stdlib
 import math
 import unittest
+from dataclasses import dataclass
 
 ## third-party
 import numpy
@@ -15,8 +16,68 @@ import numpy
 from aegir import exact_solution, mhd_state
 
 ##
+## === DATA TYPES
+##
+
+
+@dataclass(frozen=True)
+class _TableRegion:
+    density: float
+    velocity_normal: float
+
+
+@dataclass(frozen=True)
+class _Table2ARegions:
+    """Ryu & Jones (1995), ApJ 442, 228, Table 2A; each region is the state to the right of its wave."""
+
+    left: _TableRegion
+    left_fast_wave: _TableRegion
+    left_rotation_discontinuity: _TableRegion
+    left_slow_wave: _TableRegion
+    contact: _TableRegion
+    right_slow_wave: _TableRegion
+    right_rotation_discontinuity: _TableRegion
+    right_fast_wave: _TableRegion
+
+
+##
 ## === CONSTANTS
 ##
+
+_TABLE_2A_REGIONS = _Table2ARegions(
+    left=_TableRegion(
+        density=1.08,
+        velocity_normal=1.2,
+    ),
+    left_fast_wave=_TableRegion(
+        density=1.4903,
+        velocity_normal=0.60588,
+    ),
+    left_rotation_discontinuity=_TableRegion(
+        density=1.4903,
+        velocity_normal=0.60588,
+    ),
+    left_slow_wave=_TableRegion(
+        density=1.6343,
+        velocity_normal=0.57538,
+    ),
+    contact=_TableRegion(
+        density=1.4735,
+        velocity_normal=0.57538,
+    ),
+    right_slow_wave=_TableRegion(
+        density=1.3090,
+        velocity_normal=0.53432,
+    ),
+    right_rotation_discontinuity=_TableRegion(
+        density=1.3090,
+        velocity_normal=0.53432,
+    ),
+    right_fast_wave=_TableRegion(
+        density=1.0,
+        velocity_normal=0.0,
+    ),
+)
 
 _RYU_JONES_2A_PROBLEM = exact_solution.RiemannProblem(
     left_primitive_state=mhd_state.PrimitiveState(
@@ -42,17 +103,27 @@ _RYU_JONES_2A_PROBLEM = exact_solution.RiemannProblem(
 )
 
 ##
+## === HELPERS
+##
+
+
+def _compute_mass_conserving_speed(
+    *,
+    left_region: _TableRegion,
+    right_region: _TableRegion,
+) -> float:
+    """Return the speed of a jump between `left_region` and `right_region` that conserves mass."""
+    left_mass_flux = left_region.density * left_region.velocity_normal
+    right_mass_flux = right_region.density * right_region.velocity_normal
+    return (left_mass_flux - right_mass_flux) / (left_region.density - right_region.density)
+
+
+##
 ## === TEST SUITE
 ##
 
 
 class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
-    """
-    Cross-check against the Ryu & Jones (1995), ApJ 442, 228, Figure 2a reference,
-    using the region densities hardcoded in athenak's own regression test
-    (`tst/test_suite/nr/test_nr_rj2a_cpu.py`): an independent, previously
-    published solution this solver was not tuned against.
-    """
 
     def test_region_densities_match_ryu_jones_1995(
         self,
@@ -60,32 +131,32 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
         riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         self.assertAlmostEqual(
             riemann_solution.left_fast_wave.primitive_state.density,
-            1.4903,
+            _TABLE_2A_REGIONS.left_fast_wave.density,
             places=3,
         )
         self.assertAlmostEqual(
             riemann_solution.left_rotation_discontinuity.primitive_state.density,
-            1.4903,
+            _TABLE_2A_REGIONS.left_rotation_discontinuity.density,
             places=3,
         )
         self.assertAlmostEqual(
             riemann_solution.left_slow_wave.primitive_state.density,
-            1.6343,
+            _TABLE_2A_REGIONS.left_slow_wave.density,
             places=3,
         )
         self.assertAlmostEqual(
             riemann_solution.contact.primitive_state.density,
-            1.4735,
+            _TABLE_2A_REGIONS.contact.density,
             places=3,
         )
         self.assertAlmostEqual(
             riemann_solution.right_slow_wave.primitive_state.density,
-            1.3090,
+            _TABLE_2A_REGIONS.right_slow_wave.density,
             places=3,
         )
         self.assertAlmostEqual(
             riemann_solution.right_rotation_discontinuity.primitive_state.density,
-            1.3090,
+            _TABLE_2A_REGIONS.right_rotation_discontinuity.density,
             places=3,
         )
 
@@ -127,19 +198,33 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
     def test_wave_speeds_match_ryu_jones_1995(
         self,
     ) -> None:
-        """
-        Cross-check against the same wave-speed formulas hardcoded in athenak's
-        Ryu-Jones 2a regression test (`compute_error` in `test_nr_rj2a_cpu.py`),
-        sourced independently of this solver.
-        """
         riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
-        expected_left_fast_wave = 1.2 - 2.3305 / 1.08
-        expected_left_rotation_discontinuity = 0.60588 - 1.0 / math.sqrt(math.pi * 1.4903)
-        expected_left_slow_wave = 0.60588 - 0.51594 / 1.4903
-        expected_contact = 0.57538
-        expected_right_slow_wave = 0.53432 + 0.48144 / 1.309
-        expected_right_rotation_discontinuity = 0.53432 + 1.0 / math.sqrt(math.pi * 1.309)
-        expected_right_fast_wave = 2.2638
+        magnetic_field_normal = _RYU_JONES_2A_PROBLEM.magnetic_field_normal
+        expected_left_fast_wave = _compute_mass_conserving_speed(
+            left_region=_TABLE_2A_REGIONS.left,
+            right_region=_TABLE_2A_REGIONS.left_fast_wave,
+        )
+        expected_left_rotation_discontinuity = (
+            _TABLE_2A_REGIONS.left_fast_wave.velocity_normal -
+            magnetic_field_normal / math.sqrt(_TABLE_2A_REGIONS.left_fast_wave.density)
+        )
+        expected_left_slow_wave = _compute_mass_conserving_speed(
+            left_region=_TABLE_2A_REGIONS.left_rotation_discontinuity,
+            right_region=_TABLE_2A_REGIONS.left_slow_wave,
+        )
+        expected_contact = _TABLE_2A_REGIONS.left_slow_wave.velocity_normal
+        expected_right_slow_wave = _compute_mass_conserving_speed(
+            left_region=_TABLE_2A_REGIONS.contact,
+            right_region=_TABLE_2A_REGIONS.right_slow_wave,
+        )
+        expected_right_rotation_discontinuity = (
+            _TABLE_2A_REGIONS.right_rotation_discontinuity.velocity_normal +
+            magnetic_field_normal / math.sqrt(_TABLE_2A_REGIONS.right_rotation_discontinuity.density)
+        )
+        expected_right_fast_wave = _compute_mass_conserving_speed(
+            left_region=_TABLE_2A_REGIONS.right_rotation_discontinuity,
+            right_region=_TABLE_2A_REGIONS.right_fast_wave,
+        )
         self.assertAlmostEqual(
             riemann_solution.left_fast_wave.wave_propagation.head_speed,
             expected_left_fast_wave,

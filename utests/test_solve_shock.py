@@ -154,7 +154,9 @@ class TestSolveShock_TransverseFieldDirection(unittest.TestCase):
     def test_shock_preserves_transverse_field_direction(
         self,
     ) -> None:
-        """A shock (unlike a rotational discontinuity) only scales |Bt|; direction is fixed."""
+        """
+        A shock, unlike a rotational discontinuity, scales the transverse field but preserves its direction.
+        """
         magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,

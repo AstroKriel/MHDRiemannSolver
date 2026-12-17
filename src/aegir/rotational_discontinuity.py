@@ -21,7 +21,7 @@ def rotate_transverse_field(
     magnetic_field_transverse_2: float,
     angle: float,
 ) -> tuple[float, float]:
-    """Rotate `(magnetic_field_transverse_1, magnetic_field_transverse_2)` by `angle` radians about the origin, preserving its magnitude."""
+    """Rotate the transverse field by `angle` radians."""
     cos_angle = numpy.cos(angle)
     sin_angle = numpy.sin(angle)
     return (
@@ -37,15 +37,10 @@ def apply_rotation(
     rotation_sign: float,
 ) -> mhd_state.PrimitiveState:
     """
-    Apply a rotational discontinuity to `upstream_primitive_state`, rotating its transverse field
-    by `angle` radians; density, pressure, and normal velocity are preserved.
+    Rotate the transverse field of `upstream_primitive_state` by `angle` radians across a rotational
+    discontinuity; density, pressure and normal velocity carry over.
 
-    Parameters
-    ---
-    - `rotation_sign`:
-        Selects which characteristic branch this propagates along; whether a
-        given `rotation_sign` is the "left" or "right" discontinuity in a wave
-        fan depends on the sign of `magnetic_field_normal`, not a fixed convention.
+    `rotation_sign` is `+1.0` or `-1.0` and selects the characteristic the discontinuity moves along.
     """
     new_magnetic_field_transverse_1, new_magnetic_field_transverse_2 = rotate_transverse_field(
         magnetic_field_transverse_1=upstream_primitive_state.magnetic_field_transverse_1,

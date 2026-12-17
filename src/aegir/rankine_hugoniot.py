@@ -21,10 +21,8 @@ def compute_jump_residual(
     shock_speed: float,
 ) -> mhd_state.ConservedVector:
     """
-    Residual of the Rankine-Hugoniot jump conditions across a discontinuity moving
-    at `shock_speed`: `flux - shock_speed * conserved_vector` must be continuous
-    across any valid discontinuity (shock, contact, or rotational); zero means
-    `upstream_primitive_state` and `downstream_primitive_state` are consistent jump states for that `shock_speed`.
+    Return the jump in `flux - shock_speed * conserved_vector` from upstream to downstream; zero means the
+    two states form a valid discontinuity (shock, contact or rotational) moving at `shock_speed`.
     """
     upstream_conserved_vector = mhd_state.compute_conserved_vector(
         primitive_state=upstream_primitive_state,

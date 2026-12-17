@@ -31,13 +31,7 @@ class WaveFamilies(str, Enum):
 
 @dataclass(frozen=True)
 class PrimitiveState:
-    """
-    A pointwise ideal-MHD primitive state.
-
-    `magnetic_field_normal` (`bx`) is not stored here: it is one constant shared
-    by the whole Riemann problem, not a per-region unknown, so callers thread it
-    through separately.
-    """
+    """A pointwise ideal-MHD primitive state; the shared `magnetic_field_normal` is not stored."""
 
     density: float
     velocity_normal: float
@@ -51,7 +45,6 @@ class PrimitiveState:
     def magnetic_field_transverse_magnitude(
         self,
     ) -> float:
-        """Magnitude of the transverse field (`magnetic_field_transverse_1`, `magnetic_field_transverse_2`)."""
         return float(
             numpy.hypot(
                 self.magnetic_field_transverse_1,
@@ -108,7 +101,10 @@ def compute_magnetosonic_speeds(
     magnetic_field_normal: float,
     gamma: float,
 ) -> MagnetosonicSpeeds:
-    """Return the fast and slow magnetosonic speeds of `primitive_state` along `magnetic_field_normal`."""
+    """
+    Return the fast and slow magnetosonic speeds of `primitive_state` along `magnetic_field_normal`;
+    a negative round-off under either square root clamps to zero.
+    """
     c_sound_squared = gamma * primitive_state.pressure / primitive_state.density
     c_alfven_squared = (
         magnetic_field_normal**2 + primitive_state.magnetic_field_transverse_1**2 +

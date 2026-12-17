@@ -52,7 +52,6 @@ class _PrimitiveEigensystem:
 
 ##
 ## === PRIMITIVE-VARIABLE EIGENSYSTEM
-## built numerically, not hand-derived.
 ##
 
 
@@ -95,7 +94,7 @@ def _compute_jacobian(
     evaluation_vector: NDArray[Any],
     step: float = _JACOBIAN_STEP,
 ) -> NDArray[Any]:
-    """Central-difference Jacobian of `vector_fn: R^n -> R^n` at `evaluation_vector`."""
+    """Return the central-difference Jacobian of `vector_fn: R^n -> R^n` at `evaluation_vector`."""
     num_components = evaluation_vector.shape[0]
     jacobian = numpy.zeros((num_components, num_components))
     for column in range(num_components):
@@ -114,7 +113,6 @@ def _compute_primitive_eigensystem(
     gamma: float,
 ) -> _PrimitiveEigensystem:
     """Return the eigensystem of the primitive-variable flux Jacobian at `primitive_state`."""
-    ## built numerically, not hand-derived, to avoid a fresh eigenvector-formula error
     primitive_vector = _compute_primitive_vector(primitive_state=primitive_state)
 
     def compute_flux_from_vector(
@@ -164,7 +162,7 @@ def _select_rarefaction_direction(
     """
     Return the primitive-space derivative with respect to pressure for the
     characteristic family whose eigenvalue is closest to `target_eigenvalue`,
-    normalized so its own pressure component is `1`.
+    normalised so its own pressure component is `1`.
     """
     primitive_eigensystem = _compute_primitive_eigensystem(
         primitive_state=primitive_state,
@@ -230,7 +228,7 @@ def solve_rarefaction(
     Parameters
     ---
     - `wave_speed_sign`:
-        `+1.0` for the `velocity_normal + c` branch, `-1.0` for `velocity_normal - c`.
+        `+1.0` for the `v_0 + c_fast` or `v_0 + c_slow` branch; `-1.0` for `v_0 - c_fast` or `v_0 - c_slow`.
     """
     upstream_magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
         primitive_state=upstream_primitive_state,

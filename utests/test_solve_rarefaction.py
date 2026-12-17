@@ -51,13 +51,9 @@ class TestEigensystem_MatchesAnalyticWaveSpeeds(unittest.TestCase):
         self,
     ) -> None:
         """
-        The numerically-built primitive Jacobian's eigenvalues must reproduce the
-        7 standard MHD characteristic speeds exactly, `u` and `u +/- c_alfven`
-        being the easy modes, `u +/- c_fast`/`u +/- c_slow` the ones a bug in
-        `compute_flux` can quietly corrupt without breaking any jump-condition test
-        (jump conditions only see flux differences; eigenvalues see the flux's
-        absolute derivative, which is why this test caught a real bug the RH-residual
-        tests did not).
+        The eigenvalues of the numerical primitive Jacobian must reproduce the 7 MHD characteristic speeds;
+        a `compute_flux` bug can shift `v_0 +/- c_fast` and `v_0 +/- c_slow` without breaking any jump
+        condition.
         """
         magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=_LEFT_PRIMITIVE_STATE,
@@ -97,12 +93,7 @@ class TestEigensystem_IsentropicConsistency(unittest.TestCase):
     def test_fast_family_density_component_matches_isentropic_slope(
         self,
     ) -> None:
-        """
-        A genuine MHD fast/slow eigenvector must satisfy `d(density)/dp = density
-        / (gamma * pressure)` exactly: entropy is conserved along these
-        characteristics by construction, so this is an independent check on the
-        eigenvector itself, not just its eigenvalue.
-        """
+        """A fast eigenvector must follow the isentrope `d(rho)/dp = rho / (gamma * p)`."""
         magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
