@@ -57,14 +57,17 @@ testpaths = ["utests"]
 [tool.basedpyright]
 include = ["src", "demos", "utests"]
 extraPaths = ["src"]
+
+## --- rules to enforce
+reportMissingImports = true  # error on unresolvable imports
 reportMissingTypeStubs = false  # suppress missing stub warnings for third-party packages (e.g. scipy)
-reportExplicitAny = "none"
-reportAny = "none"
-reportImplicitStringConcatenation = "none"
-reportImplicitOverride = "none"
-reportUnusedCallResult = "none"
+
+## --- rules to suppress
+reportExplicitAny = "none"  # numpy/scipy code uses Any extensively; unavoidable
+reportAny = "none"  # noisy cascade of the above
 reportUnknownMemberType = "none"  # cascade from scipy's untyped stubs; not actionable
 reportUnknownVariableType = "none"  # cascade from scipy's untyped stubs; not actionable
-reportPrivateUsage = "none"  # tests legitimately access private members
 reportUnknownArgumentType = "none"  # cascade from scipy's untyped stubs; not actionable
-reportImportCycles = "none"  # __init__.py re-exports exact_solution, which imports its siblings via the package namespace
+reportImplicitStringConcatenation = "none"  # valid style for long error messages
+reportUnusedCallResult = "none"  # tests build inputs only to see them raise
+reportPrivateUsage = "none"  # tests legitimately access private members
