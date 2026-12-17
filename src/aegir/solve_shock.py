@@ -195,7 +195,8 @@ def solve_shock(
         method="hybr",
     )
     if not shock_jump_root.success:
-        raise RuntimeError(f"shock jump-condition root-find did not converge: {shock_jump_root.message}.")
+        scipy_message = shock_jump_root.message.rstrip(".")
+        raise RuntimeError(f"shock jump-condition root-find did not converge: {scipy_message}.")
     shock_params = _ShockParams.from_params_vector(params_vector=shock_jump_root.x)
     return _build_candidate_shock_solution(
         upstream_primitive_state=upstream_primitive_state,

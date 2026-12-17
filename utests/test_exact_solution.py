@@ -5,6 +5,7 @@
 ##
 
 ## stdlib
+import dataclasses
 import math
 import unittest
 from dataclasses import dataclass
@@ -13,7 +14,11 @@ from dataclasses import dataclass
 import numpy
 
 ## local
-from aegir import exact_solution, reference_problems
+from aegir import (
+    exact_solution,
+    mhd_state,
+    reference_problems,
+)
 
 ##
 ## === DATA TYPES
@@ -269,6 +274,130 @@ class TestSampleSnapshot_ReturnsCorrectRegion(unittest.TestCase):
                 got_primitive_state.density,
                 expected_region.density,
                 places=8,
+            )
+
+
+class TestRiemannProblem_RejectsInvalidInputs(unittest.TestCase):
+
+    def test_gamma_at_most_one_raises(
+        self,
+    ) -> None:
+        with self.assertRaises(ValueError):
+            dataclasses.replace(
+                _RYU_JONES_2A_PROBLEM,
+                gamma=1.0,
+            )
+
+    def test_non_positive_density_raises(
+        self,
+    ) -> None:
+        left_primitive_state = dataclasses.replace(
+            _RYU_JONES_2A_PROBLEM.left_primitive_state,
+            density=0.0,
+        )
+        with self.assertRaises(ValueError):
+            dataclasses.replace(
+                _RYU_JONES_2A_PROBLEM,
+                left_primitive_state=left_primitive_state,
+            )
+
+    def test_non_positive_pressure_raises(
+        self,
+    ) -> None:
+        right_primitive_state = dataclasses.replace(
+            _RYU_JONES_2A_PROBLEM.right_primitive_state,
+            pressure=-1.0,
+        )
+        with self.assertRaises(ValueError):
+            dataclasses.replace(
+                _RYU_JONES_2A_PROBLEM,
+                right_primitive_state=right_primitive_state,
+            )
+
+    def test_non_finite_state_field_raises(
+        self,
+    ) -> None:
+        left_primitive_state = dataclasses.replace(
+            _RYU_JONES_2A_PROBLEM.left_primitive_state,
+            velocity_transverse_1=math.nan,
+        )
+        with self.assertRaises(ValueError):
+            dataclasses.replace(
+                _RYU_JONES_2A_PROBLEM,
+                left_primitive_state=left_primitive_state,
+            )
+
+    def test_non_finite_magnetic_field_normal_raises(
+        self,
+    ) -> None:
+        with self.assertRaises(ValueError):
+            dataclasses.replace(
+                _RYU_JONES_2A_PROBLEM,
+                magnetic_field_normal=math.inf,
+            )
+
+
+class TestRiemannProblem_RejectsUnsupportedFans(unittest.TestCase):
+
+    def test_zero_magnetic_field_normal_raises(
+        self,
+    ) -> None:
+        with self.assertRaises(NotImplementedError):
+            dataclasses.replace(
+                _RYU_JONES_2A_PROBLEM,
+                magnetic_field_normal=0.0,
+            )
+
+    def test_coplanar_brio_wu_shock_tube_raises(
+        self,
+    ) -> None:
+        with self.assertRaises(NotImplementedError):
+            exact_solution.RiemannProblem(
+                left_primitive_state=mhd_state.PrimitiveState(
+                    density=1.0,
+                    velocity_normal=0.0,
+                    velocity_transverse_1=0.0,
+                    velocity_transverse_2=0.0,
+                    magnetic_field_transverse_1=1.0,
+                    magnetic_field_transverse_2=0.0,
+                    pressure=1.0,
+                ),
+                right_primitive_state=mhd_state.PrimitiveState(
+                    density=0.125,
+                    velocity_normal=0.0,
+                    velocity_transverse_1=0.0,
+                    velocity_transverse_2=0.0,
+                    magnetic_field_transverse_1=-1.0,
+                    magnetic_field_transverse_2=0.0,
+                    pressure=0.1,
+                ),
+                magnetic_field_normal=0.75,
+                gamma=2.0,
+            )
+
+
+class TestSampleSnapshot_RejectsInvalidInputs(unittest.TestCase):
+
+    def test_non_positive_time_raises(
+        self,
+    ) -> None:
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
+        with self.assertRaises(ValueError):
+            exact_solution.sample_snapshot(
+                riemann_solution=riemann_solution,
+                positions=numpy.array([0.5]),
+                time=0.0,
+            )
+
+    def test_non_finite_position_raises(
+        self,
+    ) -> None:
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
+        with self.assertRaises(ValueError):
+            exact_solution.sample_snapshot(
+                riemann_solution=riemann_solution,
+                positions=numpy.array([0.5, math.nan]),
+                time=0.2,
             )
 
 

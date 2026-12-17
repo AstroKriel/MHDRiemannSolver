@@ -5,6 +5,7 @@
 ##
 
 ## stdlib
+import dataclasses
 from dataclasses import dataclass
 from enum import Enum
 from typing import (
@@ -24,6 +25,7 @@ from aegir import (
     rotational_discontinuity,
     solve_rarefaction,
     solve_shock,
+    validate_inputs,
 )
 
 ##
@@ -116,6 +118,28 @@ class RiemannProblem:
     magnetic_field_normal: float
     gamma: float
 
+    def __post_init__(
+        self,
+    ) -> None:
+        _ensure_valid_primitive_state(
+            primitive_state=self.left_primitive_state,
+            param_name="left_primitive_state",
+        )
+        _ensure_valid_primitive_state(
+            primitive_state=self.right_primitive_state,
+            param_name="right_primitive_state",
+        )
+        validate_inputs.ensure_finite(
+            param=self.magnetic_field_normal,
+            param_name="magnetic_field_normal",
+        )
+        validate_inputs.ensure_greater_than(
+            param=self.gamma,
+            lower_bound=1.0,
+            param_name="gamma",
+        )
+        _ensure_supported_fan(riemann_problem=self)
+
 
 @dataclass(frozen=True)
 class RiemannSolution:
@@ -167,6 +191,54 @@ class _RiemannParams:
             pressure_star=params_vector[2],
             right_rotation_angle=params_vector[3],
             right_fast_wave_downstream_pressure=params_vector[4],
+        )
+
+
+##
+## === INPUT VALIDATION
+##
+
+
+def _ensure_valid_primitive_state(
+    *,
+    primitive_state: mhd_state.PrimitiveState,
+    param_name: str,
+) -> None:
+    for state_field in dataclasses.fields(primitive_state):
+        validate_inputs.ensure_finite(
+            param=getattr(primitive_state, state_field.name),
+            param_name=f"{param_name}.{state_field.name}",
+        )
+    validate_inputs.ensure_greater_than(
+        param=primitive_state.density,
+        lower_bound=0.0,
+        param_name=f"{param_name}.density",
+    )
+    validate_inputs.ensure_greater_than(
+        param=primitive_state.pressure,
+        lower_bound=0.0,
+        param_name=f"{param_name}.pressure",
+    )
+
+
+def _ensure_supported_fan(
+    *,
+    riemann_problem: RiemannProblem,
+) -> None:
+    """Raise `NotImplementedError` for a zero normal field or coplanar transverse fields."""
+    if riemann_problem.magnetic_field_normal == 0.0:
+        raise NotImplementedError(
+            "`magnetic_field_normal` must be nonzero; a zero normal field is not yet supported.",
+        )
+    left_primitive_state = riemann_problem.left_primitive_state
+    right_primitive_state = riemann_problem.right_primitive_state
+    transverse_field_cross_product = (
+        left_primitive_state.magnetic_field_transverse_1 * right_primitive_state.magnetic_field_transverse_2 -
+        left_primitive_state.magnetic_field_transverse_2 * right_primitive_state.magnetic_field_transverse_1
+    )
+    if transverse_field_cross_product == 0.0:
+        raise NotImplementedError(
+            "left and right transverse fields must not be coplanar; coplanar problems are not yet supported.",
         )
 
 
@@ -493,7 +565,8 @@ def solve_riemann_problem(
         method="hybr",
     )
     if not contact_residual_root.success:
-        raise RuntimeError(f"riemann-problem root-find did not converge: {contact_residual_root.message}.")
+        scipy_message = contact_residual_root.message.rstrip(".")
+        raise RuntimeError(f"riemann-problem root-find did not converge: {scipy_message}.")
     solved_fan = _build_solved_fan(
         riemann_problem=riemann_problem,
         riemann_params=_RiemannParams.from_params_vector(params_vector=contact_residual_root.x),
@@ -523,6 +596,19 @@ def sample_snapshot(
     Raises `NotImplementedError` if any sample falls strictly inside a
     rarefaction fan: fan-interior samples are not yet interpolated.
     """
+    validate_inputs.ensure_all_finite(
+        values=positions,
+        param_name="positions",
+    )
+    validate_inputs.ensure_greater_than(
+        param=time,
+        lower_bound=0.0,
+        param_name="time",
+    )
+    validate_inputs.ensure_finite(
+        param=discontinuity_position,
+        param_name="discontinuity_position",
+    )
     waves = [
         riemann_solution.left_fast_wave,
         riemann_solution.left_rotation_discontinuity,
@@ -542,7 +628,7 @@ def sample_snapshot(
             if (wave.wave_propagation.wave_type == WaveTypes.Rarefaction
                     and self_similar_speed < wave.wave_propagation.tail_speed):
                 raise NotImplementedError(
-                    f"position `{position}` at time=`{time}` falls inside a rarefaction fan; "
+                    f"position {position} at time {time} falls inside a rarefaction fan; "
                     "fan-interior sampling is not yet supported.",
                 )
             primitive_state = wave.primitive_state

@@ -270,7 +270,8 @@ def solve_rarefaction(
         atol=_RAREFACTION_ABSOLUTE_TOLERANCE,
     )
     if not rarefaction_ode_solution.success:
-        raise RuntimeError(f"rarefaction ode integration failed: {rarefaction_ode_solution.message}.")
+        scipy_message = rarefaction_ode_solution.message.rstrip(".")
+        raise RuntimeError(f"rarefaction ode integration failed: {scipy_message}.")
     final_state_vector = rarefaction_ode_solution.y[:, -1]
     density_downstream = (pressure_downstream / entropy_constant)**(1.0 / gamma)
     return mhd_state.PrimitiveState(
