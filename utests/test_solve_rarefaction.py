@@ -18,7 +18,7 @@ from aegir import (
 ## === CONSTANTS
 ##
 
-_LEFT_STATE = mhd_state.PrimitiveState(
+_LEFT_PRIMITIVE_STATE = mhd_state.PrimitiveState(
     density=1.08,
     velocity_normal=1.2,
     velocity_transverse_1=0.01,
@@ -27,7 +27,7 @@ _LEFT_STATE = mhd_state.PrimitiveState(
     magnetic_field_transverse_2=0.5641895835477562,
     pressure=0.95,
 )
-_RIGHT_STATE = mhd_state.PrimitiveState(
+_RIGHT_PRIMITIVE_STATE = mhd_state.PrimitiveState(
     density=1.0,
     velocity_normal=0.0,
     velocity_transverse_1=0.0,
@@ -59,27 +59,27 @@ class TestEigensystem_MatchesAnalyticWaveSpeeds(unittest.TestCase):
         tests did not).
         """
         c_fast, c_slow = mhd_state.compute_fast_slow_speeds(
-            state=_LEFT_STATE,
+            primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
         c_alfven = mhd_state.compute_alfven_speed(
-            state=_LEFT_STATE,
+            primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
         )
         expected = sorted(
             [
-                _LEFT_STATE.velocity_normal - c_fast,
-                _LEFT_STATE.velocity_normal - c_alfven,
-                _LEFT_STATE.velocity_normal - c_slow,
-                _LEFT_STATE.velocity_normal,
-                _LEFT_STATE.velocity_normal + c_slow,
-                _LEFT_STATE.velocity_normal + c_alfven,
-                _LEFT_STATE.velocity_normal + c_fast,
+                _LEFT_PRIMITIVE_STATE.velocity_normal - c_fast,
+                _LEFT_PRIMITIVE_STATE.velocity_normal - c_alfven,
+                _LEFT_PRIMITIVE_STATE.velocity_normal - c_slow,
+                _LEFT_PRIMITIVE_STATE.velocity_normal,
+                _LEFT_PRIMITIVE_STATE.velocity_normal + c_slow,
+                _LEFT_PRIMITIVE_STATE.velocity_normal + c_alfven,
+                _LEFT_PRIMITIVE_STATE.velocity_normal + c_fast,
             ],
         )
         eigenvalues, _ = solve_rarefaction._compute_primitive_eigensystem(
-            state=_LEFT_STATE,
+            primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
@@ -99,17 +99,21 @@ class TestEigensystem_IsentropicConsistency(unittest.TestCase):
         eigenvector itself, not just its eigenvalue.
         """
         c_fast, _ = mhd_state.compute_fast_slow_speeds(
-            state=_LEFT_STATE,
+            primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
         direction = solve_rarefaction._select_rarefaction_direction(
-            state=_LEFT_STATE,
+            primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            target_eigenvalue=_LEFT_STATE.velocity_normal - c_fast,
+            target_eigenvalue=_LEFT_PRIMITIVE_STATE.velocity_normal - c_fast,
         )
-        self.assertAlmostEqual(direction[0], _LEFT_STATE.density / (_GAMMA * _LEFT_STATE.pressure), places=6)
+        self.assertAlmostEqual(
+            direction[0],
+            _LEFT_PRIMITIVE_STATE.density / (_GAMMA * _LEFT_PRIMITIVE_STATE.pressure),
+            places=6,
+        )
 
 
 class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
@@ -119,31 +123,35 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
     ):
         """A vanishingly weak rarefaction and shock of the same family must coincide."""
         c_fast, _ = mhd_state.compute_fast_slow_speeds(
-            state=_LEFT_STATE,
+            primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
-        delta_p = 1e-4
-        rarefaction_state = solve_rarefaction.solve_rarefaction(
-            upstream_state=_LEFT_STATE,
+        delta_pressure = 1e-4
+        rarefaction_primitive_state = solve_rarefaction.solve_rarefaction(
+            upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            pressure_downstream=_LEFT_STATE.pressure - delta_p,
-            wave_family=mhd_state.WaveFamily.Fast,
+            pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure - delta_pressure,
+            wave_family=mhd_state.WaveFamilies.Fast,
             wave_speed_sign=-1.0,
         )
-        shock_state, _ = solve_shock.solve_shock(
-            upstream_state=_LEFT_STATE,
+        shock_primitive_state, _ = solve_shock.solve_shock(
+            upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            pressure_downstream=_LEFT_STATE.pressure - delta_p,
+            pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure - delta_pressure,
             initial_relative_speed_guess=c_fast,
         )
-        self.assertAlmostEqual(rarefaction_state.velocity_normal, shock_state.velocity_normal, places=8)
-        self.assertAlmostEqual(rarefaction_state.density, shock_state.density, places=8)
         self.assertAlmostEqual(
-            rarefaction_state.magnetic_field_transverse_1,
-            shock_state.magnetic_field_transverse_1,
+            rarefaction_primitive_state.velocity_normal,
+            shock_primitive_state.velocity_normal,
+            places=8,
+        )
+        self.assertAlmostEqual(rarefaction_primitive_state.density, shock_primitive_state.density, places=8)
+        self.assertAlmostEqual(
+            rarefaction_primitive_state.magnetic_field_transverse_1,
+            shock_primitive_state.magnetic_field_transverse_1,
             places=8,
         )
 
@@ -151,31 +159,35 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
         self,
     ):
         _, c_slow = mhd_state.compute_fast_slow_speeds(
-            state=_RIGHT_STATE,
+            primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
-        delta_p = 1e-4
-        rarefaction_state = solve_rarefaction.solve_rarefaction(
-            upstream_state=_RIGHT_STATE,
+        delta_pressure = 1e-4
+        rarefaction_primitive_state = solve_rarefaction.solve_rarefaction(
+            upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            pressure_downstream=_RIGHT_STATE.pressure + delta_p,
-            wave_family=mhd_state.WaveFamily.Slow,
+            pressure_downstream=_RIGHT_PRIMITIVE_STATE.pressure + delta_pressure,
+            wave_family=mhd_state.WaveFamilies.Slow,
             wave_speed_sign=1.0,
         )
-        shock_state, _ = solve_shock.solve_shock(
-            upstream_state=_RIGHT_STATE,
+        shock_primitive_state, _ = solve_shock.solve_shock(
+            upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            pressure_downstream=_RIGHT_STATE.pressure + delta_p,
+            pressure_downstream=_RIGHT_PRIMITIVE_STATE.pressure + delta_pressure,
             initial_relative_speed_guess=-c_slow,
         )
-        self.assertAlmostEqual(rarefaction_state.velocity_normal, shock_state.velocity_normal, places=8)
-        self.assertAlmostEqual(rarefaction_state.density, shock_state.density, places=8)
         self.assertAlmostEqual(
-            rarefaction_state.magnetic_field_transverse_1,
-            shock_state.magnetic_field_transverse_1,
+            rarefaction_primitive_state.velocity_normal,
+            shock_primitive_state.velocity_normal,
+            places=8,
+        )
+        self.assertAlmostEqual(rarefaction_primitive_state.density, shock_primitive_state.density, places=8)
+        self.assertAlmostEqual(
+            rarefaction_primitive_state.magnetic_field_transverse_1,
+            shock_primitive_state.magnetic_field_transverse_1,
             places=8,
         )
 

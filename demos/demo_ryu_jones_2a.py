@@ -51,9 +51,9 @@ MAGNETIC_FIELD_NORMAL = 0.5641895835477562
 GAMMA = 5.0 / 3.0
 
 
-def build_ryu_jones_2a_states() -> tuple[mhd_state.PrimitiveState, mhd_state.PrimitiveState]:
-    """Return `(left_state, right_state)` for the Ryu & Jones (1995), ApJ 442, 228, "2a" shock tube."""
-    left_state = mhd_state.PrimitiveState(
+def build_ryu_jones_2a_primitive_states() -> tuple[mhd_state.PrimitiveState, mhd_state.PrimitiveState]:
+    """Return `(left_primitive_state, right_primitive_state)` for the Ryu & Jones (1995), ApJ 442, 228, "2a" shock tube."""
+    left_primitive_state = mhd_state.PrimitiveState(
         density=1.08,
         velocity_normal=1.2,
         velocity_transverse_1=0.01,
@@ -62,7 +62,7 @@ def build_ryu_jones_2a_states() -> tuple[mhd_state.PrimitiveState, mhd_state.Pri
         magnetic_field_transverse_2=0.5641895835477562,
         pressure=0.95,
     )
-    right_state = mhd_state.PrimitiveState(
+    right_primitive_state = mhd_state.PrimitiveState(
         density=1.0,
         velocity_normal=0.0,
         velocity_transverse_1=0.0,
@@ -71,7 +71,7 @@ def build_ryu_jones_2a_states() -> tuple[mhd_state.PrimitiveState, mhd_state.Pri
         magnetic_field_transverse_2=0.5641895835477562,
         pressure=1.0,
     )
-    return left_state, right_state
+    return left_primitive_state, right_primitive_state
 
 
 ##
@@ -117,42 +117,50 @@ def extract_profile_evolutions(
         ProfileEvolution(
             label=r"gas density",
             values_by_time=[
-                numpy.array([snapshot_state.density
-                             for snapshot_state in snapshot])
-                for snapshot in snapshots_by_time
+                numpy.array([_snapshot_primitive_state.density
+                             for _snapshot_primitive_state in _snapshot])
+                for _snapshot in snapshots_by_time
             ],
         ),
         ProfileEvolution(
             label=r"velocity normal-component",
             values_by_time=[
-                numpy.array([snapshot_state.velocity_normal
-                             for snapshot_state in snapshot])
-                for snapshot in snapshots_by_time
+                numpy.array(
+                    [_snapshot_primitive_state.velocity_normal for _snapshot_primitive_state in _snapshot],
+                ) for _snapshot in snapshots_by_time
             ],
         ),
         ProfileEvolution(
             label=r"velocity $\perp_1$ component",
             values_by_time=[
-                numpy.array([snapshot_state.velocity_transverse_1
-                             for snapshot_state in snapshot])
-                for snapshot in snapshots_by_time
+                numpy.array(
+                    [
+                        _snapshot_primitive_state.velocity_transverse_1
+                        for _snapshot_primitive_state in _snapshot
+                    ],
+                )
+                for _snapshot in snapshots_by_time
             ],
         ),
         ProfileEvolution(
             label=r"velocity $\perp_2$ component",
             values_by_time=[
-                numpy.array([snapshot_state.velocity_transverse_2
-                             for snapshot_state in snapshot])
-                for snapshot in snapshots_by_time
+                numpy.array(
+                    [
+                        _snapshot_primitive_state.velocity_transverse_2
+                        for _snapshot_primitive_state in _snapshot
+                    ],
+                )
+                for _snapshot in snapshots_by_time
             ],
         ),
         ## row 2: energy, then magnetic components
         ProfileEvolution(
             label=r"gas pressure",
             values_by_time=[
-                numpy.array([snapshot_state.pressure
-                             for snapshot_state in snapshot])
-                for snapshot in snapshots_by_time
+                numpy.array([_snapshot_primitive_state.pressure
+                             for _snapshot_primitive_state in _snapshot])
+                for _snapshot in snapshots_by_time
             ],
         ),
         ProfileEvolution(
@@ -161,28 +169,36 @@ def extract_profile_evolutions(
                 numpy.array(
                     [
                         mhd_state.compute_total_energy(
-                            state=snapshot_state,
+                            primitive_state=_snapshot_primitive_state,
                             magnetic_field_normal=MAGNETIC_FIELD_NORMAL,
                             gamma=GAMMA,
-                        ) for snapshot_state in snapshot
+                        ) for _snapshot_primitive_state in _snapshot
                     ],
-                ) for snapshot in snapshots_by_time
+                ) for _snapshot in snapshots_by_time
             ],
         ),
         ProfileEvolution(
             label=r"magnetic $\perp_1$ component",
             values_by_time=[
-                numpy.array([snapshot_state.magnetic_field_transverse_1
-                             for snapshot_state in snapshot])
-                for snapshot in snapshots_by_time
+                numpy.array(
+                    [
+                        _snapshot_primitive_state.magnetic_field_transverse_1
+                        for _snapshot_primitive_state in _snapshot
+                    ],
+                )
+                for _snapshot in snapshots_by_time
             ],
         ),
         ProfileEvolution(
             label=r"magnetic $\perp_2$ component",
             values_by_time=[
-                numpy.array([snapshot_state.magnetic_field_transverse_2
-                             for snapshot_state in snapshot])
-                for snapshot in snapshots_by_time
+                numpy.array(
+                    [
+                        _snapshot_primitive_state.magnetic_field_transverse_2
+                        for _snapshot_primitive_state in _snapshot
+                    ],
+                )
+                for _snapshot in snapshots_by_time
             ],
         ),
     ]
@@ -190,18 +206,18 @@ def extract_profile_evolutions(
 
 def sample_profile_evolutions(
     *,
-    solution: exact_solution.RiemannSolution,
+    riemann_solution: exact_solution.RiemannSolution,
     positions: NDArray[Any],
     times: NDArray[Any],
 ) -> list[ProfileEvolution]:
     """Return one `ProfileEvolution` per quantity, each sampled at every time in `times`."""
     snapshots_by_time = [
         exact_solution.sample_snapshot(
-            riemann_solution=solution,
+            riemann_solution=riemann_solution,
             positions=positions,
-            time=float(time),
+            time=float(_time),
             discontinuity_position=DISCONTINUITY_POSITION,
-        ) for time in times
+        ) for _time in times
     ]
     return extract_profile_evolutions(snapshots_by_time=snapshots_by_time)
 
@@ -230,14 +246,14 @@ def plot_wave_grid(
     ## spacing between ridge baselines, sized so the whole stack fits in [BOTTOM_MARGIN, 1 - TOP_MARGIN]
     ridge_spacing = (1.0 - BOTTOM_MARGIN - TOP_MARGIN) / (num_times - 1)
     ridge_amplitude = AMPLITUDE_SCALE * ridge_spacing
-    cmap = colormaps[COLORMAP_NAME]
-    fig, axs = mpl_plot.subplots(
+    colormap = colormaps[COLORMAP_NAME]
+    figure, axes = mpl_plot.subplots(
         2,
         4,
         figsize=(15, 10),
         sharex=True,
     )
-    for ax, profile_evolution in zip(axs.flatten(), profile_evolutions):
+    for axis, profile_evolution in zip(axes.flatten(), profile_evolutions):
         ## anchor the scale on the first (t=0) and last (t=end) snapshots, not the global extrema
         value_min = profile_evolution.values_by_time[0].min()
         value_max = profile_evolution.values_by_time[-1].max()
@@ -247,33 +263,33 @@ def plot_wave_grid(
                 profile_evolution.values_by_time,
         ), ):
             baseline = BOTTOM_MARGIN + ridge_index * ridge_spacing
-            norm_values = (ridge_values - value_min) / value_span
-            ridge_curve = baseline + ridge_amplitude * norm_values
-            ax.plot(
+            normalised_values = (ridge_values - value_min) / value_span
+            ridge_curve = baseline + ridge_amplitude * normalised_values
+            axis.plot(
                 positions - DISCONTINUITY_POSITION,
                 ridge_curve,
-                color=cmap((time - TIME_MIN) / (TIME_MAX - TIME_MIN)),
+                color=colormap((time - TIME_MIN) / (TIME_MAX - TIME_MIN)),
                 linewidth=LINEWIDTH,
                 zorder=ridge_index,
             )
-        ax.set_yticks([])
-        ax.set_ylim(0, 1)
-        ax.text(
+        axis.set_yticks([])
+        axis.set_ylim(0, 1)
+        axis.text(
             0.5,
             0.975,
             profile_evolution.label,
-            transform=ax.transAxes,
+            transform=axis.transAxes,
             horizontalalignment="center",
             verticalalignment="top",
             fontsize=18,
         )
-    for col in range(axs.shape[1]):
-        axs[-1, col].set_xlabel(r"$x_0 - x_{\mathrm{discontinuity}}$")
-    fig.tight_layout(
+    for column_index in range(axes.shape[1]):
+        axes[-1, column_index].set_xlabel(r"$x_0 - x_{\mathrm{discontinuity}}$")
+    figure.tight_layout(
         h_pad=1.0,
         w_pad=1.0,
     )
-    return fig
+    return figure
 
 
 ##
@@ -282,12 +298,12 @@ def plot_wave_grid(
 
 
 def main():
-    left_state, right_state = build_ryu_jones_2a_states()
+    left_primitive_state, right_primitive_state = build_ryu_jones_2a_primitive_states()
 
     print("Solving the Riemann problem...")
-    solution = exact_solution.solve_riemann_problem(
-        left_state=left_state,
-        right_state=right_state,
+    riemann_solution = exact_solution.solve_riemann_problem(
+        left_primitive_state=left_primitive_state,
+        right_primitive_state=right_primitive_state,
         magnetic_field_normal=MAGNETIC_FIELD_NORMAL,
         gamma=GAMMA,
     )
@@ -295,12 +311,12 @@ def main():
     positions = numpy.linspace(0.0, 1.0, NUM_POSITIONS)
     times = numpy.linspace(TIME_MIN, TIME_MAX, NUM_TIMES)
     profile_evolutions = sample_profile_evolutions(
-        solution=solution,
+        riemann_solution=riemann_solution,
         positions=positions,
         times=times,
     )
     print("Plotting the waves...")
-    fig = plot_wave_grid(
+    figure = plot_wave_grid(
         profile_evolutions=profile_evolutions,
         positions=positions,
         times=times,
@@ -308,14 +324,14 @@ def main():
     print("Saving figure...")
     gallery_dir = Path(__file__).parents[1] / "gallery"
     gallery_dir.mkdir(exist_ok=True)
-    fig_path = gallery_dir / "ryu_jones_2a.png"
-    fig.savefig(
-        fig_path,
+    figure_path = gallery_dir / "ryu_jones_2a.png"
+    figure.savefig(
+        figure_path,
         dpi=300,
         bbox_inches="tight",
     )
-    mpl_plot.close(fig)
-    print("Saved:", fig_path)
+    mpl_plot.close(figure)
+    print("Saved:", figure_path)
 
 
 ##

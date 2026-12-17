@@ -58,7 +58,7 @@ class _ShockParams:
 
 def _build_shock_downstream_candidate(
     *,
-    upstream_state: mhd_state.PrimitiveState,
+    upstream_primitive_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     mass_flux: float,
     density_downstream: float,
@@ -71,23 +71,25 @@ def _build_shock_downstream_candidate(
     density_downstream)` pair. Normal-momentum and energy are not enforced here;
     `solve_shock` root-finds on `(mass_flux, density_downstream)` until they are.
     """
-    field_ratio = (mass_flux**2 / upstream_state.density -
+    field_ratio = (mass_flux**2 / upstream_primitive_state.density -
                    magnetic_field_normal**2) / (mass_flux**2 / density_downstream - magnetic_field_normal**2)
-    magnetic_field_transverse_1_downstream = upstream_state.magnetic_field_transverse_1 * field_ratio
-    magnetic_field_transverse_2_downstream = upstream_state.magnetic_field_transverse_2 * field_ratio
+    magnetic_field_transverse_1_downstream = upstream_primitive_state.magnetic_field_transverse_1 * field_ratio
+    magnetic_field_transverse_2_downstream = upstream_primitive_state.magnetic_field_transverse_2 * field_ratio
     velocity_transverse_1_downstream = (
-        upstream_state.velocity_transverse_1 + magnetic_field_normal *
-        (magnetic_field_transverse_1_downstream - upstream_state.magnetic_field_transverse_1) / mass_flux
+        upstream_primitive_state.velocity_transverse_1 + magnetic_field_normal *
+        (magnetic_field_transverse_1_downstream - upstream_primitive_state.magnetic_field_transverse_1) /
+        mass_flux
     )
     velocity_transverse_2_downstream = (
-        upstream_state.velocity_transverse_2 + magnetic_field_normal *
-        (magnetic_field_transverse_2_downstream - upstream_state.magnetic_field_transverse_2) / mass_flux
+        upstream_primitive_state.velocity_transverse_2 + magnetic_field_normal *
+        (magnetic_field_transverse_2_downstream - upstream_primitive_state.magnetic_field_transverse_2) /
+        mass_flux
     )
-    normal_speed_upstream = mass_flux / upstream_state.density
+    normal_speed_upstream = mass_flux / upstream_primitive_state.density
     normal_speed_downstream = mass_flux / density_downstream
-    shock_speed = upstream_state.velocity_normal - normal_speed_upstream
+    shock_speed = upstream_primitive_state.velocity_normal - normal_speed_upstream
     velocity_normal_downstream = shock_speed + normal_speed_downstream
-    downstream_state = mhd_state.PrimitiveState(
+    downstream_primitive_state = mhd_state.PrimitiveState(
         density=density_downstream,
         velocity_normal=velocity_normal_downstream,
         velocity_transverse_1=velocity_transverse_1_downstream,
@@ -96,7 +98,7 @@ def _build_shock_downstream_candidate(
         magnetic_field_transverse_2=magnetic_field_transverse_2_downstream,
         pressure=pressure_downstream,
     )
-    return downstream_state, shock_speed
+    return downstream_primitive_state, shock_speed
 
 
 ##
@@ -104,7 +106,7 @@ def _build_shock_downstream_candidate(
 ##
 
 
-def _as_params_vector(
+def _compute_params_vector(
     *,
     shock_params: _ShockParams,
 ) -> _ShockParamsVector:
@@ -117,7 +119,7 @@ def _as_params_vector(
 
 def solve_shock(
     *,
-    upstream_state: mhd_state.PrimitiveState,
+    upstream_primitive_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
     pressure_downstream: float,
@@ -132,13 +134,14 @@ def solve_shock(
     ---
     - `initial_relative_speed_guess`:
         Seeds the search: the upstream normal speed relative to the shock. Use
-        `+c_fast`/`+c_slow` if `upstream_state` is the left state of this wave,
+        `+c_fast`/`+c_slow` if `upstream_primitive_state` is the left state of this wave,
         `-c_fast`/`-c_slow` if it's the right state; the sign fixes which shock
         branch is found.
     """
-    initial_mass_flux = upstream_state.density * initial_relative_speed_guess
-    initial_density_downstream = upstream_state.density * (pressure_downstream /
-                                                           upstream_state.pressure)**(1.0 / gamma)
+    initial_mass_flux = upstream_primitive_state.density * initial_relative_speed_guess
+    initial_density_downstream = upstream_primitive_state.density * (
+        pressure_downstream / upstream_primitive_state.pressure
+    )**(1.0 / gamma)
     initial_guess = _ShockParams(
         mass_flux=initial_mass_flux,
         density_downstream=initial_density_downstream,
@@ -148,32 +151,32 @@ def solve_shock(
         params_vector: _ShockParamsVector,
     ) -> NDArray[Any]:
         shock_params = _ShockParams.from_params_vector(params_vector=params_vector)
-        downstream_state, shock_speed = _build_shock_downstream_candidate(
-            upstream_state=upstream_state,
+        downstream_primitive_state, shock_speed = _build_shock_downstream_candidate(
+            upstream_primitive_state=upstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             mass_flux=shock_params.mass_flux,
             density_downstream=shock_params.density_downstream,
             pressure_downstream=pressure_downstream,
         )
-        full_residual = rankine_hugoniot.compute_jump_residual(
-            upstream_state=upstream_state,
-            downstream_state=downstream_state,
+        jump_residual = rankine_hugoniot.compute_jump_residual(
+            upstream_primitive_state=upstream_primitive_state,
+            downstream_primitive_state=downstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             shock_speed=shock_speed,
         )
-        return numpy.array([full_residual[1], full_residual[6]])
+        return numpy.array([jump_residual[1], jump_residual[6]])
 
     shock_jump_root = scipy_root(
         compute_shock_jump_residual,
-        x0=_as_params_vector(shock_params=initial_guess),
+        x0=_compute_params_vector(shock_params=initial_guess),
         method="hybr",
     )
     if not shock_jump_root.success:
         raise RuntimeError(f"shock jump-condition root-find did not converge: {shock_jump_root.message}.")
     shock_params = _ShockParams.from_params_vector(params_vector=shock_jump_root.x)
     return _build_shock_downstream_candidate(
-        upstream_state=upstream_state,
+        upstream_primitive_state=upstream_primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         mass_flux=shock_params.mass_flux,
         density_downstream=shock_params.density_downstream,

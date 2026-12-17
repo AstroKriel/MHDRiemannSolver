@@ -18,7 +18,7 @@ from aegir import (
 ## === CONSTANTS
 ##
 
-_LEFT_STATE = mhd_state.PrimitiveState(
+_LEFT_PRIMITIVE_STATE = mhd_state.PrimitiveState(
     density=1.08,
     velocity_normal=1.2,
     velocity_transverse_1=0.01,
@@ -27,7 +27,7 @@ _LEFT_STATE = mhd_state.PrimitiveState(
     magnetic_field_transverse_2=0.5641895835477562,
     pressure=0.95,
 )
-_RIGHT_STATE = mhd_state.PrimitiveState(
+_RIGHT_PRIMITIVE_STATE = mhd_state.PrimitiveState(
     density=1.0,
     velocity_normal=0.0,
     velocity_transverse_1=0.0,
@@ -46,60 +46,60 @@ _GAMMA = 5.0 / 3.0
 
 class TestSolveShock_JumpConditions(unittest.TestCase):
 
-    def test_fast_shock_from_ryu_jones_2a_left_state_satisfies_rankine_hugoniot(
+    def test_fast_shock_from_ryu_jones_2a_left_primitive_state_satisfies_rankine_hugoniot(
         self,
     ):
         c_fast, _ = mhd_state.compute_fast_slow_speeds(
-            state=_LEFT_STATE,
+            primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
-        downstream_state, shock_speed = solve_shock.solve_shock(
-            upstream_state=_LEFT_STATE,
+        downstream_primitive_state, shock_speed = solve_shock.solve_shock(
+            upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             pressure_downstream=1.5,
             initial_relative_speed_guess=c_fast,
         )
-        residual = rankine_hugoniot.compute_jump_residual(
-            upstream_state=_LEFT_STATE,
-            downstream_state=downstream_state,
+        jump_residual = rankine_hugoniot.compute_jump_residual(
+            upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
+            downstream_primitive_state=downstream_primitive_state,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             shock_speed=shock_speed,
         )
-        for component in residual:
+        for component in jump_residual:
             self.assertAlmostEqual(float(component), 0.0, places=8)
 
-    def test_slow_shock_from_ryu_jones_2a_right_state_satisfies_rankine_hugoniot(
+    def test_slow_shock_from_ryu_jones_2a_right_primitive_state_satisfies_rankine_hugoniot(
         self,
     ):
         _, c_slow = mhd_state.compute_fast_slow_speeds(
-            state=_RIGHT_STATE,
+            primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
-        downstream_state, shock_speed = solve_shock.solve_shock(
-            upstream_state=_RIGHT_STATE,
+        downstream_primitive_state, shock_speed = solve_shock.solve_shock(
+            upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             pressure_downstream=1.3,
             initial_relative_speed_guess=-c_slow,
         )
-        residual = rankine_hugoniot.compute_jump_residual(
-            upstream_state=_RIGHT_STATE,
-            downstream_state=downstream_state,
+        jump_residual = rankine_hugoniot.compute_jump_residual(
+            upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
+            downstream_primitive_state=downstream_primitive_state,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             shock_speed=shock_speed,
         )
-        for component in residual:
+        for component in jump_residual:
             self.assertAlmostEqual(float(component), 0.0, places=8)
 
     def test_hydro_limit_satisfies_rankine_hugoniot(
         self,
     ):
-        upstream_state = mhd_state.PrimitiveState(
+        upstream_primitive_state = mhd_state.PrimitiveState(
             density=1.0,
             velocity_normal=0.0,
             velocity_transverse_1=0.0,
@@ -111,27 +111,27 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
         magnetic_field_normal = 0.0
         gamma = 1.4
         c_fast, _ = mhd_state.compute_fast_slow_speeds(
-            state=upstream_state,
+            primitive_state=upstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
         )
-        downstream_state, shock_speed = solve_shock.solve_shock(
-            upstream_state=upstream_state,
+        downstream_primitive_state, shock_speed = solve_shock.solve_shock(
+            upstream_primitive_state=upstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             pressure_downstream=2.0,
             initial_relative_speed_guess=c_fast,
         )
-        residual = rankine_hugoniot.compute_jump_residual(
-            upstream_state=upstream_state,
-            downstream_state=downstream_state,
+        jump_residual = rankine_hugoniot.compute_jump_residual(
+            upstream_primitive_state=upstream_primitive_state,
+            downstream_primitive_state=downstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             shock_speed=shock_speed,
         )
-        for component in residual:
+        for component in jump_residual:
             self.assertAlmostEqual(float(component), 0.0, places=8)
-        self.assertGreater(downstream_state.density, upstream_state.density)
+        self.assertGreater(downstream_primitive_state.density, upstream_primitive_state.density)
 
 
 class TestSolveShock_TransverseFieldDirection(unittest.TestCase):
@@ -141,20 +141,22 @@ class TestSolveShock_TransverseFieldDirection(unittest.TestCase):
     ):
         """A shock (unlike a rotational discontinuity) only scales |Bt|; direction is fixed."""
         c_fast, _ = mhd_state.compute_fast_slow_speeds(
-            state=_LEFT_STATE,
+            primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
-        downstream_state, _ = solve_shock.solve_shock(
-            upstream_state=_LEFT_STATE,
+        downstream_primitive_state, _ = solve_shock.solve_shock(
+            upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             pressure_downstream=1.5,
             initial_relative_speed_guess=c_fast,
         )
         self.assertAlmostEqual(
-            downstream_state.magnetic_field_transverse_1 / downstream_state.magnetic_field_transverse_2,
-            _LEFT_STATE.magnetic_field_transverse_1 / _LEFT_STATE.magnetic_field_transverse_2,
+            downstream_primitive_state.magnetic_field_transverse_1 /
+            downstream_primitive_state.magnetic_field_transverse_2,
+            _LEFT_PRIMITIVE_STATE.magnetic_field_transverse_1 /
+            _LEFT_PRIMITIVE_STATE.magnetic_field_transverse_2,
             places=10,
         )
 

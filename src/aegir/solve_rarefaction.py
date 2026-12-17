@@ -31,25 +31,25 @@ PrimitiveVector: TypeAlias = NDArray[Any]
 ##
 
 
-def _as_primitive_vector(
+def _compute_primitive_vector(
     *,
-    state: mhd_state.PrimitiveState,
+    primitive_state: mhd_state.PrimitiveState,
 ) -> PrimitiveVector:
-    """Return `state` flattened to a `PrimitiveVector`."""
+    """Return `primitive_state` flattened to a `PrimitiveVector`."""
     return numpy.array(
         [
-            state.density,
-            state.velocity_normal,
-            state.velocity_transverse_1,
-            state.velocity_transverse_2,
-            state.magnetic_field_transverse_1,
-            state.magnetic_field_transverse_2,
-            state.pressure,
+            primitive_state.density,
+            primitive_state.velocity_normal,
+            primitive_state.velocity_transverse_1,
+            primitive_state.velocity_transverse_2,
+            primitive_state.magnetic_field_transverse_1,
+            primitive_state.magnetic_field_transverse_2,
+            primitive_state.pressure,
         ],
     )
 
 
-def _state_from_primitive_vector(
+def _compute_primitive_state_from_vector(
     *,
     primitive_vector: PrimitiveVector,
 ) -> mhd_state.PrimitiveState:
@@ -66,60 +66,60 @@ def _state_from_primitive_vector(
 
 def _compute_jacobian(
     *,
-    func: Callable[[NDArray[Any]], NDArray[Any]],
-    x: NDArray[Any],
+    vector_fn: Callable[[NDArray[Any]], NDArray[Any]],
+    evaluation_vector: NDArray[Any],
     step: float = 1e-6,
 ) -> NDArray[Any]:
-    """Central-difference Jacobian of `func: R^n -> R^n` at `x`."""
-    num_components = x.shape[0]
+    """Central-difference Jacobian of `vector_fn: R^n -> R^n` at `evaluation_vector`."""
+    num_components = evaluation_vector.shape[0]
     jacobian = numpy.zeros((num_components, num_components))
     for column in range(num_components):
         perturbation = numpy.zeros(num_components)
-        perturbation[column] = step * max(abs(x[column]), 1.0)
-        forward = func(x + perturbation)
-        backward = func(x - perturbation)
+        perturbation[column] = step * max(abs(evaluation_vector[column]), 1.0)
+        forward = vector_fn(evaluation_vector + perturbation)
+        backward = vector_fn(evaluation_vector - perturbation)
         jacobian[:, column] = (forward - backward) / (2.0 * perturbation[column])
     return jacobian
 
 
 def _compute_primitive_eigensystem(
     *,
-    state: mhd_state.PrimitiveState,
+    primitive_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
 ) -> tuple[NDArray[Any], NDArray[Any]]:
     """
     Return `(eigenvalues, eigenvectors)` of the primitive-variable flux Jacobian
-    at `state`, with `eigenvectors[:, k]` the perturbation direction for `eigenvalues[k]`.
+    at `primitive_state`, with `eigenvectors[:, k]` the perturbation direction for `eigenvalues[k]`.
     """
     ## built numerically, not hand-derived, to avoid a fresh eigenvector-formula error
-    primitive_vector = _as_primitive_vector(state=state)
+    primitive_vector = _compute_primitive_vector(primitive_state=primitive_state)
 
-    def flux_of_vector(
+    def compute_flux_from_vector(
         vector: NDArray[Any],
     ) -> NDArray[Any]:
         return mhd_state.compute_flux(
-            state=_state_from_primitive_vector(primitive_vector=vector),
+            primitive_state=_compute_primitive_state_from_vector(primitive_vector=vector),
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
         )
 
-    def conserved_of_vector(
+    def compute_conserved_from_vector(
         vector: NDArray[Any],
     ) -> NDArray[Any]:
-        return mhd_state.as_conserved(
-            state=_state_from_primitive_vector(primitive_vector=vector),
+        return mhd_state.compute_conserved_vector(
+            primitive_state=_compute_primitive_state_from_vector(primitive_vector=vector),
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
         )
 
     flux_jacobian = _compute_jacobian(
-        func=flux_of_vector,
-        x=primitive_vector,
+        vector_fn=compute_flux_from_vector,
+        evaluation_vector=primitive_vector,
     )
     conserved_jacobian = _compute_jacobian(
-        func=conserved_of_vector,
-        x=primitive_vector,
+        vector_fn=compute_conserved_from_vector,
+        evaluation_vector=primitive_vector,
     )
     primitive_flux_jacobian = numpy.linalg.solve(conserved_jacobian, flux_jacobian)
     eigenvalues, eigenvectors = numpy.linalg.eig(primitive_flux_jacobian)
@@ -128,7 +128,7 @@ def _compute_primitive_eigensystem(
 
 def _select_rarefaction_direction(
     *,
-    state: mhd_state.PrimitiveState,
+    primitive_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
     target_eigenvalue: float,
@@ -139,7 +139,7 @@ def _select_rarefaction_direction(
     normalized so its own pressure component is `1`.
     """
     eigenvalues, eigenvectors = _compute_primitive_eigensystem(
-        state=state,
+        primitive_state=primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
@@ -156,15 +156,15 @@ def _select_rarefaction_direction(
 
 def solve_rarefaction(
     *,
-    upstream_state: mhd_state.PrimitiveState,
+    upstream_primitive_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
     pressure_downstream: float,
-    wave_family: mhd_state.WaveFamily,
+    wave_family: mhd_state.WaveFamilies,
     wave_speed_sign: float,
 ) -> mhd_state.PrimitiveState:
     """
-    Integrate the fast/slow simple-wave ODE from `upstream_state` to `pressure_downstream`;
+    Integrate the fast/slow simple-wave ODE from `upstream_primitive_state` to `pressure_downstream`;
     density follows the upstream entropy algebraically, since the wave is isentropic.
 
     Parameters
@@ -173,20 +173,20 @@ def solve_rarefaction(
         `+1.0` for the `velocity_normal + c` branch, `-1.0` for `velocity_normal - c`.
     """
     c_fast, c_slow = mhd_state.compute_fast_slow_speeds(
-        state=upstream_state,
+        primitive_state=upstream_primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
-    c_upstream = c_fast if wave_family == mhd_state.WaveFamily.Fast else c_slow
-    target_eigenvalue = upstream_state.velocity_normal + wave_speed_sign * c_upstream
-    entropy_constant = upstream_state.pressure / upstream_state.density**gamma
+    c_upstream = c_fast if wave_family == mhd_state.WaveFamilies.Fast else c_slow
+    target_eigenvalue = upstream_primitive_state.velocity_normal + wave_speed_sign * c_upstream
+    entropy_constant = upstream_primitive_state.pressure / upstream_primitive_state.density**gamma
 
-    def rhs(
+    def compute_state_derivative(
         pressure: float,
         state_vector: NDArray[Any],
     ) -> NDArray[Any]:
         density = (pressure / entropy_constant)**(1.0 / gamma)
-        state = mhd_state.PrimitiveState(
+        primitive_state = mhd_state.PrimitiveState(
             density=density,
             velocity_normal=state_vector[0],
             velocity_transverse_1=state_vector[1],
@@ -196,7 +196,7 @@ def solve_rarefaction(
             pressure=pressure,
         )
         direction = _select_rarefaction_direction(
-            state=state,
+            primitive_state=primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             target_eigenvalue=target_eigenvalue,
@@ -205,16 +205,16 @@ def solve_rarefaction(
 
     initial_vector = numpy.array(
         [
-            upstream_state.velocity_normal,
-            upstream_state.velocity_transverse_1,
-            upstream_state.velocity_transverse_2,
-            upstream_state.magnetic_field_transverse_1,
-            upstream_state.magnetic_field_transverse_2,
+            upstream_primitive_state.velocity_normal,
+            upstream_primitive_state.velocity_transverse_1,
+            upstream_primitive_state.velocity_transverse_2,
+            upstream_primitive_state.magnetic_field_transverse_1,
+            upstream_primitive_state.magnetic_field_transverse_2,
         ],
     )
     rarefaction_ode_solution = scipy_solve_ivp(
-        rhs,
-        (upstream_state.pressure, pressure_downstream),
+        compute_state_derivative,
+        (upstream_primitive_state.pressure, pressure_downstream),
         initial_vector,
         method="RK45",
         rtol=1e-10,

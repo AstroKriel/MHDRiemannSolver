@@ -14,8 +14,8 @@ from aegir import mhd_state
 
 def compute_jump_residual(
     *,
-    upstream_state: mhd_state.PrimitiveState,
-    downstream_state: mhd_state.PrimitiveState,
+    upstream_primitive_state: mhd_state.PrimitiveState,
+    downstream_primitive_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
     shock_speed: float,
@@ -24,25 +24,25 @@ def compute_jump_residual(
     Residual of the Rankine-Hugoniot jump conditions across a discontinuity moving
     at `shock_speed`: `flux - shock_speed * conserved_vector` must be continuous
     across any valid discontinuity (shock, contact, or rotational); zero means
-    `upstream_state` and `downstream_state` are consistent jump states for that `shock_speed`.
+    `upstream_primitive_state` and `downstream_primitive_state` are consistent jump states for that `shock_speed`.
     """
-    upstream_conserved_vector = mhd_state.as_conserved(
-        state=upstream_state,
+    upstream_conserved_vector = mhd_state.compute_conserved_vector(
+        primitive_state=upstream_primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
-    downstream_conserved_vector = mhd_state.as_conserved(
-        state=downstream_state,
+    downstream_conserved_vector = mhd_state.compute_conserved_vector(
+        primitive_state=downstream_primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
     upstream_flux = mhd_state.compute_flux(
-        state=upstream_state,
+        primitive_state=upstream_primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
     downstream_flux = mhd_state.compute_flux(
-        state=downstream_state,
+        primitive_state=downstream_primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )

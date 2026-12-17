@@ -24,7 +24,7 @@ ConservedVector: TypeAlias = NDArray[Any]
 ##
 
 
-class WaveFamily(str, Enum):
+class WaveFamilies(str, Enum):
     Fast = "fast"
     Slow = "slow"
 
@@ -67,25 +67,25 @@ class PrimitiveState:
 
 def compute_sound_speed(
     *,
-    state: PrimitiveState,
+    primitive_state: PrimitiveState,
     gamma: float,
 ) -> float:
-    """Return the adiabatic sound speed of `state`."""
-    return float(numpy.sqrt(gamma * state.pressure / state.density))
+    """Return the adiabatic sound speed of `primitive_state`."""
+    return float(numpy.sqrt(gamma * primitive_state.pressure / primitive_state.density))
 
 
 def compute_alfven_speed(
     *,
-    state: PrimitiveState,
+    primitive_state: PrimitiveState,
     magnetic_field_normal: float,
 ) -> float:
-    """Return the Alfven speed of `state` along `magnetic_field_normal`."""
-    return float(numpy.abs(magnetic_field_normal) / numpy.sqrt(state.density))
+    """Return the Alfven speed of `primitive_state` along `magnetic_field_normal`."""
+    return float(numpy.abs(magnetic_field_normal) / numpy.sqrt(primitive_state.density))
 
 
 def compute_fast_slow_speeds(
     *,
-    state: PrimitiveState,
+    primitive_state: PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
 ) -> tuple[float, float]:
@@ -93,22 +93,23 @@ def compute_fast_slow_speeds(
     Return `(c_fast, c_slow)`, the fast/slow magnetosonic speeds normal to
     `magnetic_field_normal`.
     """
-    sound_speed_sq = gamma * state.pressure / state.density
-    total_alfven_speed_sq = (
-        magnetic_field_normal**2 + state.magnetic_field_transverse_1**2 + state.magnetic_field_transverse_2**2
-    ) / state.density
-    normal_alfven_speed_sq = magnetic_field_normal**2 / state.density
-    discriminant = (sound_speed_sq + total_alfven_speed_sq)**2 - 4.0 * sound_speed_sq * normal_alfven_speed_sq
+    c_sound_squared = gamma * primitive_state.pressure / primitive_state.density
+    c_alfven_squared = (
+        magnetic_field_normal**2 + primitive_state.magnetic_field_transverse_1**2 +
+        primitive_state.magnetic_field_transverse_2**2
+    ) / primitive_state.density
+    c_alfven_normal_squared = magnetic_field_normal**2 / primitive_state.density
+    discriminant = (c_sound_squared + c_alfven_squared)**2 - 4.0 * c_sound_squared * c_alfven_normal_squared
     discriminant_sqrt = numpy.sqrt(
         max(
             discriminant,
             0.0,
         ),
     )
-    c_fast = numpy.sqrt(0.5 * (sound_speed_sq + total_alfven_speed_sq + discriminant_sqrt))
+    c_fast = numpy.sqrt(0.5 * (c_sound_squared + c_alfven_squared + discriminant_sqrt))
     c_slow = numpy.sqrt(
         max(
-            0.5 * (sound_speed_sq + total_alfven_speed_sq - discriminant_sqrt),
+            0.5 * (c_sound_squared + c_alfven_squared - discriminant_sqrt),
             0.0,
         ),
     )
@@ -122,50 +123,52 @@ def compute_fast_slow_speeds(
 
 def compute_total_energy(
     *,
-    state: PrimitiveState,
+    primitive_state: PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
 ) -> float:
-    """Return the total energy density of `state` (internal + kinetic + magnetic)."""
-    kinetic_energy = 0.5 * state.density * (
-        state.velocity_normal**2 + state.velocity_transverse_1**2 + state.velocity_transverse_2**2
+    """Return the total energy density of `primitive_state` (internal + kinetic + magnetic)."""
+    kinetic_energy = 0.5 * primitive_state.density * (
+        primitive_state.velocity_normal**2 + primitive_state.velocity_transverse_1**2 +
+        primitive_state.velocity_transverse_2**2
     )
     magnetic_energy = 0.5 * (
-        magnetic_field_normal**2 + state.magnetic_field_transverse_1**2 + state.magnetic_field_transverse_2**2
+        magnetic_field_normal**2 + primitive_state.magnetic_field_transverse_1**2 +
+        primitive_state.magnetic_field_transverse_2**2
     )
-    internal_energy = state.pressure / (gamma - 1.0)
+    internal_energy = primitive_state.pressure / (gamma - 1.0)
     return internal_energy + kinetic_energy + magnetic_energy
 
 
-def as_conserved(
+def compute_conserved_vector(
     *,
-    state: PrimitiveState,
+    primitive_state: PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
 ) -> ConservedVector:
-    """Return `state` resolved to its conserved-variable representation."""
-    momentum_0 = state.density * state.velocity_normal
-    momentum_1 = state.density * state.velocity_transverse_1
-    momentum_2 = state.density * state.velocity_transverse_2
+    """Return `primitive_state` resolved to its conserved-variable representation."""
+    momentum_0 = primitive_state.density * primitive_state.velocity_normal
+    momentum_1 = primitive_state.density * primitive_state.velocity_transverse_1
+    momentum_2 = primitive_state.density * primitive_state.velocity_transverse_2
     total_energy = compute_total_energy(
-        state=state,
+        primitive_state=primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
     return numpy.array(
         [
-            state.density,
+            primitive_state.density,
             momentum_0,
             momentum_1,
             momentum_2,
-            state.magnetic_field_transverse_1,
-            state.magnetic_field_transverse_2,
+            primitive_state.magnetic_field_transverse_1,
+            primitive_state.magnetic_field_transverse_2,
             total_energy,
         ],
     )
 
 
-def as_primitive(
+def compute_primitive_state(
     *,
     conserved_vector: ConservedVector,
     magnetic_field_normal: float,
@@ -202,40 +205,44 @@ def as_primitive(
 
 def compute_flux(
     *,
-    state: PrimitiveState,
+    primitive_state: PrimitiveState,
     magnetic_field_normal: float,
     gamma: float,
 ) -> ConservedVector:
-    """Return the ideal-MHD flux vector of `state`."""
-    total_pressure = state.pressure + 0.5 * (
-        magnetic_field_normal**2 + state.magnetic_field_transverse_1**2 + state.magnetic_field_transverse_2**2
+    """Return the ideal-MHD flux vector of `primitive_state`."""
+    total_pressure = primitive_state.pressure + 0.5 * (
+        magnetic_field_normal**2 + primitive_state.magnetic_field_transverse_1**2 +
+        primitive_state.magnetic_field_transverse_2**2
     )
     total_energy = compute_total_energy(
-        state=state,
+        primitive_state=primitive_state,
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
-    mass_flux = state.density * state.velocity_normal
-    momentum_0_flux = state.density * state.velocity_normal**2 + total_pressure - magnetic_field_normal**2
+    mass_flux = primitive_state.density * primitive_state.velocity_normal
+    momentum_0_flux = primitive_state.density * primitive_state.velocity_normal**2 + total_pressure - magnetic_field_normal**2
     momentum_1_flux = (
-        state.density * state.velocity_normal * state.velocity_transverse_1 -
-        magnetic_field_normal * state.magnetic_field_transverse_1
+        primitive_state.density * primitive_state.velocity_normal * primitive_state.velocity_transverse_1 -
+        magnetic_field_normal * primitive_state.magnetic_field_transverse_1
     )
     momentum_2_flux = (
-        state.density * state.velocity_normal * state.velocity_transverse_2 -
-        magnetic_field_normal * state.magnetic_field_transverse_2
+        primitive_state.density * primitive_state.velocity_normal * primitive_state.velocity_transverse_2 -
+        magnetic_field_normal * primitive_state.magnetic_field_transverse_2
     )
     magnetic_field_transverse_1_flux = (
-        state.velocity_normal * state.magnetic_field_transverse_1 -
-        state.velocity_transverse_1 * magnetic_field_normal
+        primitive_state.velocity_normal * primitive_state.magnetic_field_transverse_1 -
+        primitive_state.velocity_transverse_1 * magnetic_field_normal
     )
     magnetic_field_transverse_2_flux = (
-        state.velocity_normal * state.magnetic_field_transverse_2 -
-        state.velocity_transverse_2 * magnetic_field_normal
+        primitive_state.velocity_normal * primitive_state.magnetic_field_transverse_2 -
+        primitive_state.velocity_transverse_2 * magnetic_field_normal
     )
-    total_energy_flux = state.velocity_normal * (total_energy + total_pressure) - magnetic_field_normal * (
-        state.velocity_normal * magnetic_field_normal + state.velocity_transverse_1 *
-        state.magnetic_field_transverse_1 + state.velocity_transverse_2 * state.magnetic_field_transverse_2
+    total_energy_flux = primitive_state.velocity_normal * (
+        total_energy + total_pressure
+    ) - magnetic_field_normal * (
+        primitive_state.velocity_normal * magnetic_field_normal +
+        primitive_state.velocity_transverse_1 * primitive_state.magnetic_field_transverse_1 +
+        primitive_state.velocity_transverse_2 * primitive_state.magnetic_field_transverse_2
     )
     return numpy.array(
         [

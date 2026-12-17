@@ -32,12 +32,12 @@ def rotate_transverse_field(
 
 def apply_rotation(
     *,
-    upstream_state: mhd_state.PrimitiveState,
+    upstream_primitive_state: mhd_state.PrimitiveState,
     angle: float,
     rotation_sign: float,
 ) -> mhd_state.PrimitiveState:
     """
-    Apply a rotational discontinuity to `upstream_state`, rotating its transverse field
+    Apply a rotational discontinuity to `upstream_primitive_state`, rotating its transverse field
     by `angle` radians; density, pressure, and normal velocity are preserved.
 
     Parameters
@@ -48,29 +48,29 @@ def apply_rotation(
         fan depends on the sign of `magnetic_field_normal`, not a fixed convention.
     """
     new_magnetic_field_transverse_1, new_magnetic_field_transverse_2 = rotate_transverse_field(
-        magnetic_field_transverse_1=upstream_state.magnetic_field_transverse_1,
-        magnetic_field_transverse_2=upstream_state.magnetic_field_transverse_2,
+        magnetic_field_transverse_1=upstream_primitive_state.magnetic_field_transverse_1,
+        magnetic_field_transverse_2=upstream_primitive_state.magnetic_field_transverse_2,
         angle=angle,
     )
-    delta_magnetic_field_transverse_1 = new_magnetic_field_transverse_1 - upstream_state.magnetic_field_transverse_1
-    delta_magnetic_field_transverse_2 = new_magnetic_field_transverse_2 - upstream_state.magnetic_field_transverse_2
-    inverse_sqrt_density = 1.0 / numpy.sqrt(upstream_state.density)
+    delta_magnetic_field_transverse_1 = new_magnetic_field_transverse_1 - upstream_primitive_state.magnetic_field_transverse_1
+    delta_magnetic_field_transverse_2 = new_magnetic_field_transverse_2 - upstream_primitive_state.magnetic_field_transverse_2
+    inverse_sqrt_density = 1.0 / numpy.sqrt(upstream_primitive_state.density)
     velocity_transverse_1_downstream = (
-        upstream_state.velocity_transverse_1 +
+        upstream_primitive_state.velocity_transverse_1 +
         rotation_sign * delta_magnetic_field_transverse_1 * inverse_sqrt_density
     )
     velocity_transverse_2_downstream = (
-        upstream_state.velocity_transverse_2 +
+        upstream_primitive_state.velocity_transverse_2 +
         rotation_sign * delta_magnetic_field_transverse_2 * inverse_sqrt_density
     )
     return mhd_state.PrimitiveState(
-        density=upstream_state.density,
-        velocity_normal=upstream_state.velocity_normal,
+        density=upstream_primitive_state.density,
+        velocity_normal=upstream_primitive_state.velocity_normal,
         velocity_transverse_1=velocity_transverse_1_downstream,
         velocity_transverse_2=velocity_transverse_2_downstream,
         magnetic_field_transverse_1=new_magnetic_field_transverse_1,
         magnetic_field_transverse_2=new_magnetic_field_transverse_2,
-        pressure=upstream_state.pressure,
+        pressure=upstream_primitive_state.pressure,
     )
 
 
