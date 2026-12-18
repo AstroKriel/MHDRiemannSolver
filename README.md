@@ -75,9 +75,11 @@ MHDRiemannSolver/  # project root
 │       ├── py.typed  # marker for type checkers (PEP 561)
 │       ├── mhd_state.py  # primitive state, wave speeds, conserved/flux conversions
 │       ├── rankine_hugoniot.py  # jump-condition residual, used to validate wave relations
-│       ├── rotational_discontinuity.py  # Alfven discontinuity relation
-│       ├── solve_shock.py  # MHD shock jump-condition solver
-│       ├── solve_rarefaction.py  # fast/slow eigenvectors, the rarefaction ODE solver, fan sampling
+│       ├── waves/  # one module per kind of wave in the fan
+│       │   ├── __init__.py
+│       │   ├── shock.py  # fast/slow shocks: bracketed jump-condition solve, physical-shock check
+│       │   ├── rarefaction.py  # fast/slow eigenvectors, the rarefaction curve, fan sampling
+│       │   └── rotational_discontinuity.py  # rotation of the transverse field across an Alfven wave
 │       ├── validate_inputs.py  # `ensure_*` checks for user inputs
 │       ├── exact_solution.py  # coupled 7-wave root-find; the main entry point
 │       └── reference_problems.py  # published test problems, ready to solve
@@ -89,8 +91,10 @@ MHDRiemannSolver/  # project root
 │   └── demo_ryu_jones_2a.py  # solves and plots the Ryu & Jones (1995) 2a shock tube
 ├── gallery/
 │   └── ryu_jones_2a.png
-├── utests/
-│   └── test_*.py  # unit tests, one file per src module
+├── utests/  # unit tests, one file per src module, mirroring its folder
+│   ├── waves/
+│   │   └── test_*.py
+│   └── test_*.py
 ├── pyproject.toml  # project metadata and dependencies
 ├── uv.lock  # lock file (used by uv to pin dependencies)
 ├── LICENSE  # terms of use and distribution

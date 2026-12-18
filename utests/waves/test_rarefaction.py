@@ -14,8 +14,10 @@ import numpy
 from aegir import (
     mhd_state,
     reference_problems,
-    solve_rarefaction,
-    solve_shock,
+)
+from aegir.waves import (
+    rarefaction,
+    shock,
 )
 
 ##
@@ -155,13 +157,13 @@ class TestPrimitiveEigenvector_SolvesEigenproblem(unittest.TestCase):
                         wave_family=wave_family,
                         wave_direction=wave_direction,
                 ):
-                    eigenvector = solve_rarefaction.compute_primitive_eigenvector(
+                    eigenvector = rarefaction.compute_primitive_eigenvector(
                         primitive_state=primitive_state,
                         magnetic_field_normal=magnetic_field_normal,
                         gamma=_GAMMA,
                         wave_family=wave_family,
                         wave_direction=wave_direction,
-                        transverse_direction=solve_rarefaction.compute_transverse_direction(
+                        transverse_direction=rarefaction.compute_transverse_direction(
                             primitive_state=primitive_state,
                         ),
                     )
@@ -205,13 +207,13 @@ class TestPrimitiveEigenvector_IsentropicConsistency(unittest.TestCase):
         """Fast and slow eigenvectors must follow the isentrope `d(rho)/dp = rho / (gamma * p)`."""
         for wave_family in mhd_state.WaveFamilies:
             with self.subTest(wave_family=wave_family):
-                eigenvector = solve_rarefaction.compute_primitive_eigenvector(
+                eigenvector = rarefaction.compute_primitive_eigenvector(
                     primitive_state=_LEFT_PRIMITIVE_STATE,
                     magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
                     gamma=_GAMMA,
                     wave_family=wave_family,
                     wave_direction=mhd_state.WaveDirections.Left,
-                    transverse_direction=solve_rarefaction.compute_transverse_direction(
+                    transverse_direction=rarefaction.compute_transverse_direction(
                         primitive_state=_LEFT_PRIMITIVE_STATE,
                     ),
                 )
@@ -228,7 +230,7 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
         self,
     ) -> None:
         """A vanishingly weak rarefaction and shock of the same family must coincide."""
-        rarefaction_primitive_state = solve_rarefaction.solve_rarefaction(
+        rarefaction_primitive_state = rarefaction.solve_rarefaction(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -236,7 +238,7 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             wave_family=mhd_state.WaveFamilies.Fast,
             wave_direction=mhd_state.WaveDirections.Left,
         )
-        shock_solution = solve_shock.solve_shock(
+        shock_solution = shock.solve_shock(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -263,7 +265,7 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
     def test_weak_slow_rarefaction_converges_to_weak_slow_shock(
         self,
     ) -> None:
-        rarefaction_primitive_state = solve_rarefaction.solve_rarefaction(
+        rarefaction_primitive_state = rarefaction.solve_rarefaction(
             upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -271,7 +273,7 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             wave_family=mhd_state.WaveFamilies.Slow,
             wave_direction=mhd_state.WaveDirections.Right,
         )
-        shock_solution = solve_shock.solve_shock(
+        shock_solution = shock.solve_shock(
             upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -306,7 +308,7 @@ class TestSolveRarefaction_StrongWave(unittest.TestCase):
         a neighbouring family instead rotates the field or stalls the integration.
         """
         upstream_primitive_state = _STRONG_SLOW_RAREFACTION_UPSTREAM_PRIMITIVE_STATE
-        downstream_primitive_state = solve_rarefaction.solve_rarefaction(
+        downstream_primitive_state = rarefaction.solve_rarefaction(
             upstream_primitive_state=upstream_primitive_state,
             magnetic_field_normal=_STRONG_SLOW_RAREFACTION_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -343,7 +345,7 @@ class TestSolveRarefaction_FastPressureFloor(unittest.TestCase):
         self,
     ) -> None:
         upstream_primitive_state = _FAST_FLOOR_UPSTREAM_PRIMITIVE_STATE
-        downstream_primitive_state = solve_rarefaction.solve_rarefaction(
+        downstream_primitive_state = rarefaction.solve_rarefaction(
             upstream_primitive_state=upstream_primitive_state,
             magnetic_field_normal=_FAST_FLOOR_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -367,7 +369,7 @@ class TestSolveRarefaction_FastPressureFloor(unittest.TestCase):
         the pressure, so the pressure cannot fall below where that field reaches zero.
         """
         with self.assertRaises(ValueError):
-            solve_rarefaction.solve_rarefaction(
+            rarefaction.solve_rarefaction(
                 upstream_primitive_state=_FAST_FLOOR_UPSTREAM_PRIMITIVE_STATE,
                 magnetic_field_normal=_FAST_FLOOR_MAGNETIC_FIELD_NORMAL,
                 gamma=_GAMMA,
@@ -396,7 +398,7 @@ class TestSampleRarefaction_SelfSimilarity(unittest.TestCase):
         *,
         self_similar_speeds: numpy.ndarray,
     ) -> list[mhd_state.PrimitiveState]:
-        return solve_rarefaction.sample_rarefaction(
+        return rarefaction.sample_rarefaction(
             upstream_primitive_state=_FAN_UPSTREAM_PRIMITIVE_STATE,
             magnetic_field_normal=_FAN_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -409,7 +411,7 @@ class TestSampleRarefaction_SelfSimilarity(unittest.TestCase):
     def _solve_fast_fan_downstream(
         self,
     ) -> mhd_state.PrimitiveState:
-        return solve_rarefaction.solve_rarefaction(
+        return rarefaction.solve_rarefaction(
             upstream_primitive_state=_FAN_UPSTREAM_PRIMITIVE_STATE,
             magnetic_field_normal=_FAN_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,

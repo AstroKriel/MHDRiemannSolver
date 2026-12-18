@@ -12,8 +12,8 @@ from aegir import (
     mhd_state,
     rankine_hugoniot,
     reference_problems,
-    solve_shock,
 )
+from aegir.waves import shock
 
 ##
 ## === CONSTANTS
@@ -35,7 +35,7 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
     def test_fast_shock_from_ryu_jones_2a_left_primitive_state_satisfies_rankine_hugoniot(
         self,
     ) -> None:
-        shock_solution = solve_shock.solve_shock(
+        shock_solution = shock.solve_shock(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -60,7 +60,7 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
     def test_slow_shock_from_ryu_jones_2a_right_primitive_state_satisfies_rankine_hugoniot(
         self,
     ) -> None:
-        shock_solution = solve_shock.solve_shock(
+        shock_solution = shock.solve_shock(
             upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -96,7 +96,7 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
         )
         magnetic_field_normal = 0.0
         gamma = 1.4
-        shock_solution = solve_shock.solve_shock(
+        shock_solution = shock.solve_shock(
             upstream_primitive_state=upstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
@@ -131,7 +131,7 @@ class TestSolveShock_TransverseFieldDirection(unittest.TestCase):
         """
         A shock, unlike a rotational discontinuity, scales the transverse field but preserves its direction.
         """
-        shock_solution = solve_shock.solve_shock(
+        shock_solution = shock.solve_shock(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -152,8 +152,8 @@ class TestEnsureShockIsPhysical_CrossesOnlyWaveSpeed(unittest.TestCase):
 
     def _solve_fast_shock(
         self,
-    ) -> solve_shock.ShockSolution:
-        return solve_shock.solve_shock(
+    ) -> shock.ShockSolution:
+        return shock.solve_shock(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
@@ -165,7 +165,7 @@ class TestEnsureShockIsPhysical_CrossesOnlyWaveSpeed(unittest.TestCase):
     def test_fast_shock_passes_as_fast(
         self,
     ) -> None:
-        solve_shock.ensure_shock_is_physical(
+        shock.ensure_shock_is_physical(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             shock_solution=self._solve_fast_shock(),
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
@@ -178,7 +178,7 @@ class TestEnsureShockIsPhysical_CrossesOnlyWaveSpeed(unittest.TestCase):
         self,
     ) -> None:
         with self.assertRaises(ValueError):
-            solve_shock.ensure_shock_is_physical(
+            shock.ensure_shock_is_physical(
                 upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
                 shock_solution=self._solve_fast_shock(),
                 magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,

@@ -12,8 +12,8 @@ from aegir import (
     mhd_state,
     rankine_hugoniot,
     reference_problems,
-    rotational_discontinuity,
 )
+from aegir.waves import rotational_discontinuity
 
 ##
 ## === CONSTANTS

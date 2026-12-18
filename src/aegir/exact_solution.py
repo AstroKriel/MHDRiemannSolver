@@ -22,10 +22,12 @@ from scipy.optimize import root as scipy_root
 ## local
 from aegir import (
     mhd_state,
-    rotational_discontinuity,
-    solve_rarefaction,
-    solve_shock,
     validate_inputs,
+)
+from aegir.waves import (
+    rarefaction,
+    rotational_discontinuity,
+    shock,
 )
 
 ##
@@ -377,9 +379,9 @@ def _ensure_shocks_are_physical(
     for magnetosonic_wave in _list_magnetosonic_waves(riemann_solution=riemann_solution):
         wave_propagation = magnetosonic_wave.wave.wave_propagation
         if wave_propagation.wave_type == WaveTypes.Shock:
-            solve_shock.ensure_shock_is_physical(
+            shock.ensure_shock_is_physical(
                 upstream_primitive_state=magnetosonic_wave.upstream_primitive_state,
-                shock_solution=solve_shock.ShockSolution(
+                shock_solution=shock.ShockSolution(
                     downstream_primitive_state=magnetosonic_wave.downstream_primitive_state,
                     shock_speed=wave_propagation.head_speed,
                 ),
@@ -415,7 +417,7 @@ def _solve_wave(
     )
     c_upstream = upstream_magnetosonic_speeds.get_speed(wave_family=wave_family)
     if pressure_downstream > upstream_primitive_state.pressure:
-        shock_solution = solve_shock.solve_shock(
+        shock_solution = shock.solve_shock(
             upstream_primitive_state=upstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
@@ -433,7 +435,7 @@ def _solve_wave(
             downstream_primitive_state=shock_solution.downstream_primitive_state,
         )
     else:
-        downstream_primitive_state = solve_rarefaction.solve_rarefaction(
+        downstream_primitive_state = rarefaction.solve_rarefaction(
             upstream_primitive_state=upstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
@@ -746,7 +748,7 @@ def _sample_rarefaction_fans(
             (self_similar_speeds < wave_propagation.tail_speed),
         )
         if (wave_propagation.wave_type == WaveTypes.Rarefaction) and (fan_indices.size > 0):
-            sampled_primitive_states = solve_rarefaction.sample_rarefaction(
+            sampled_primitive_states = rarefaction.sample_rarefaction(
                 upstream_primitive_state=magnetosonic_wave.upstream_primitive_state,
                 magnetic_field_normal=riemann_solution.riemann_problem.magnetic_field_normal,
                 gamma=riemann_solution.riemann_problem.gamma,
