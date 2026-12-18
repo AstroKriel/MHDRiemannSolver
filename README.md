@@ -81,6 +81,9 @@ MHDRiemannSolver/  # project root
 │       ├── validate_inputs.py  # `ensure_*` checks for user inputs
 │       ├── exact_solution.py  # coupled 7-wave root-find; the main entry point
 │       └── reference_problems.py  # published test problems, ready to solve
+├── dev/
+│   ├── probe_brio_wu_continuation.py  # solves Brio-Wu states by stepping the field towards reversal
+│   └── probe_robustness.py  # tallies which of 111 problems solve, and why the rest fail
 ├── demos/
 │   ├── demo_accuracy.py  # checks jump conditions and conservation for two solved problems
 │   └── demo_ryu_jones_2a.py  # solves and plots the Ryu & Jones (1995) 2a shock tube
