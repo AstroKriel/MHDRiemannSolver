@@ -1,20 +1,10 @@
 # MHDRiemannSolver (`aegir`; god of the sea)
 
-An exact solver for the 1D ideal-MHD Riemann problem: given two constant states either side of an initial discontinuity, it root-finds the full 7-wave fan (a fast wave, a rotational discontinuity, and a slow wave on each side of a contact discontinuity) and returns each wave's propagation speed and the resolved state between it and its neighbour. Unlike the approximate Riemann solvers (HLLD, Roe, ...) used inside a CFD code's per-timestep flux update, this one is deliberately slow and exact: it's built for generating reference solutions to validate MHD codes against, not for use inside a simulation's main loop.
-
-This assumes the standard 7-wave topology with a nonzero normal field; `RiemannProblem` raises `NotImplementedError` for a zero one. Coplanar problems such as Brio-Wu solve to the regular solution, where a rotational discontinuity flips the direction of the transverse field. When the root-find from its default guess fails, `solve_riemann_problem` moves the right state over from the left one, solving a chain of intermediate problems, each seeding the next (numerical continuation). It raises `RuntimeError` when that also fails, or when the root-find converges to a fan whose waves overlap or whose shocks are not physical. Every solve targets a relative accuracy of `1e-10` (`mhd_state.SOLUTION_RELATIVE_TOLERANCE`), set by the rarefaction integration; solutions made only of discontinuities land closer to round-off. The unit tests check that solved fans meet this target, both in the jump conditions across each discontinuity and in conservation over the whole fan.
-
-Here is the Riemann solution to the Brio & Wu (1988) shock tube, the standard coplanar test problem, plotted against the finite-volume scheme in `finite_volume_solution`. Each panel is one physical quantity. `demos/demo_riemann_vs_finite_volume.py` makes this figure, and the same comparison for the non-coplanar Ryu & Jones (1995) "2a" shock tube (`gallery/riemann_vs_finite_volume_ryu_jones_2a.png`).
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/AstroKriel/MHDRiemannSolver/refs/heads/main/gallery/riemann_vs_finite_volume_brio_wu.png" width="70%" />
-</div>
-
-> **Note:** just left of the contact wave, the two solutions differ. This is because the transverse magnetic field is coplanar, so the ideal equations can have more than one solution (Takahashi & Yamada 2012). aegir only supports the regular solution, where a rotational discontinuity flips the direction of the field, and this yields the small dip that you can see in `u_1` (and in `b_1` and `e_tot`). For more detail on why finite-volume schemes find a different solution, see Torrilhon (2003).
+The Riemann problem asks how a fluid evolves when two uniform states meet at a discontinuity. In ideal MHD, the Riemann solution describes how waves propagate away from the discontinuity and affect the density, velocity, magnetic field and pressure of the fluid. This problem is a standard test for MHD codes, but solving it exactly requires implicit methods, which are often too expensive for finite-volume (Godunov-based) codes to do at every cell face, so they use an approximate Riemann solver instead. `aegir` provides an implementation that solves the Riemann problem exactly, and offers a convenient interface for configuring different problems. It solves problems with a nonzero normal magnetic field, where the solution has the standard seven waves, and for coplanar problems such as Brio-Wu it gives the regular solution.
 
 ## Getting set up
 
-Clone the repository and set up a development environment with [uv](https://docs.astral.sh/uv/):
+Clone the repository and install the library with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 git clone git@github.com:AstroKriel/MHDRiemannSolver.git
@@ -22,21 +12,29 @@ cd MHDRiemannSolver
 uv sync
 ```
 
-`finite_volume_solution` evolves the same problem with a second-order finite-volume scheme, compiled with numba, so you can see how a simulation approaches the Riemann solution. numba is an optional extra; install it with `pip install aegir[finite-volume]`, or `uv sync --extra finite-volume` in a clone. The development environment already includes it.
-
-To install what the demo needs (matplotlib, [jormi](https://github.com/AstroKriel/PythonHelpers), and numba), use:
+To also install what the example needs (matplotlib, [jormi](https://github.com/AstroKriel/PythonHelpers), and numba, which compiles the finite-volume scheme), use:
 
 ```bash
-uv sync --group demo --extra finite-volume
+uv sync --group demo
 ```
 
-Run the demo with:
+## Quick start
+
+### Running the example
 
 ```bash
 uv run demos/demo_riemann_vs_finite_volume.py
 ```
 
-## Quick start
+This plots the Riemann solution (red) to the Brio & Wu (1988) shock tube against the simple finite-volume scheme that comes with `aegir` (blue), and makes the same comparison for the Ryu & Jones (1995) "2a" shock tube (`gallery/riemann_vs_finite_volume_ryu_jones_2a.png`).
+
+<div align="center">
+  <img src="https://raw.githubusercontent.com/AstroKriel/MHDRiemannSolver/refs/heads/main/gallery/riemann_vs_finite_volume_brio_wu.png" width="85%" />
+</div>
+
+> **Note:** just left of the contact wave (`x_0 - x_discontinuity ~ 0.06`), the finite-volume and Riemann solutions differ in their shape. This is because the transverse magnetic field is coplanar, so the ideal equations can have more than one solution (Takahashi & Yamada 2012). `aegir` only supports the regular solution, where a rotational discontinuity flips the direction of the field, and this yields the small dip that you can see in `u_1` (and in `b_1` and `e_tot`). For more detail on why finite-volume schemes find a different solution, see Torrilhon (2003).
+
+### Using the interface
 
 `exact_solution.solve_riemann_problem` is the main entry point: give it a `riemann_types.RiemannProblem`, and it root-finds the resolved `riemann_types.RiemannSolution`. `exact_solution.sample_snapshot` then evaluates that solution at any `(position, time)`. `reference_problems` sets up published test problems for you, such as the Ryu & Jones (1995) "2a" shock tube:
 
@@ -60,6 +58,8 @@ snapshot = exact_solution.sample_snapshot(
 ```
 
 To solve your own problem, build a `riemann_types.RiemannProblem` from a left and right `mhd_state.PrimitiveState`, the normal magnetic field, and the adiabatic index; `reference_problems.build_ryu_jones_2a_problem` is a worked example.
+
+Every solve targets a relative accuracy of `1e-10` (`mhd_state.SOLUTION_RELATIVE_TOLERANCE`). `RiemannProblem` raises `NotImplementedError` for a zero normal magnetic field, and `solve_riemann_problem` raises `RuntimeError` when it cannot find a solution, or when the one it finds is not physical.
 
 ## Running the test suite
 

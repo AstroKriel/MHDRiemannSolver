@@ -24,12 +24,13 @@ finite-volume = [
 
 [package.dev-dependencies]
 demo = [
+    { name = "aegir", extra = ["finite-volume"] },
     { name = "jormi" },
     { name = "matplotlib" },
 ]
 dev = [
+    { name = "aegir", extra = ["finite-volume"] },
     { name = "basedpyright" },
-    { name = "numba" },
     { name = "pytest" },
 ]
 
@@ -43,12 +44,13 @@ provides-extras = ["finite-volume"]
 
 [package.metadata.requires-dev]
 demo = [
+    { name = "aegir", extras = ["finite-volume"] },
     { name = "jormi", git = "https://github.com/AstroKriel/PythonHelpers.git?rev=847a297420b2ce670d064404414e8cfc4b1c3613" },
     { name = "matplotlib", specifier = ">=3.10.1" },
 ]
 dev = [
+    { name = "aegir", extras = ["finite-volume"] },
     { name = "basedpyright", specifier = ">=1.0" },
-    { name = "numba", specifier = ">=0.68.1" },
     { name = "pytest", specifier = ">=9.0.2" },
 ]
 
