@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 ##
 
 SPEED_COMPARISON_TOLERANCE: float = 1e-8
+## the root-find and the rarefaction integration share this tolerance (so neither asks more of the other)
 SOLUTION_RELATIVE_TOLERANCE: float = 1e-10
 
 ##

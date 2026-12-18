@@ -434,6 +434,7 @@ def solve_from_initial_guess(
         )
 
     try:
+        ## `hybr` is efficient (it reuses its Jacobian between steps); `xtol` sets the accuracy
         contact_residual_root = scipy_root(
             fun=compute_contact_residual_from_vector,
             x0=_compute_params_vector(riemann_params=initial_guess),
