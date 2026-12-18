@@ -2,13 +2,15 @@
 
 An exact solver for the 1D ideal-MHD Riemann problem: given two constant states either side of an initial discontinuity, it root-finds the full 7-wave fan (a fast wave, a rotational discontinuity, and a slow wave on each side of a contact discontinuity) and returns each wave's propagation speed and the resolved state between it and its neighbour. Unlike the approximate Riemann solvers (HLLD, Roe, ...) used inside a CFD code's per-timestep flux update, this one is deliberately slow and exact: it's built for generating reference solutions to validate MHD codes against, not for use inside a simulation's main loop.
 
-This assumes the standard 7-wave topology with a nonzero normal field; `RiemannProblem` raises `NotImplementedError` for a zero one. Coplanar problems such as Brio-Wu solve to the regular solution, where a rotational discontinuity turns the transverse field by `pi`; finite-volume codes instead converge to a compound wave, since an exactly coplanar scheme cannot turn the field out of its plane (Torrilhon 2003). When the root-find from its default guess fails, `solve_riemann_problem` moves the right state over from the left one, solving a chain of intermediate problems, each seeding the next (numerical continuation). It raises `RuntimeError` when that also fails, or when the root-find converges to a fan whose waves overlap or whose shocks are not physical. Every solve targets a relative accuracy of `1e-10` (`mhd_state.SOLUTION_RELATIVE_TOLERANCE`), set by the rarefaction integration; solutions made only of discontinuities land closer to round-off. `demos/demo_accuracy.py` shows how far each wave misses its jump conditions, and how far the whole fan misses conservation, so you can check any solution the same way.
+This assumes the standard 7-wave topology with a nonzero normal field; `RiemannProblem` raises `NotImplementedError` for a zero one. Coplanar problems such as Brio-Wu solve to the regular solution, where a rotational discontinuity flips the direction of the transverse field. When the root-find from its default guess fails, `solve_riemann_problem` moves the right state over from the left one, solving a chain of intermediate problems, each seeding the next (numerical continuation). It raises `RuntimeError` when that also fails, or when the root-find converges to a fan whose waves overlap or whose shocks are not physical. Every solve targets a relative accuracy of `1e-10` (`mhd_state.SOLUTION_RELATIVE_TOLERANCE`), set by the rarefaction integration; solutions made only of discontinuities land closer to round-off. `demos/demo_accuracy.py` shows how far each wave misses its jump conditions, and how far the whole fan misses conservation, so you can check any solution the same way.
 
-Here is the exact solution to the Ryu & Jones (1995) "2a" shock tube, one of the standard non-coplanar test problems for ideal-MHD Riemann solvers, shown evolving over time. Each panel is one physical quantity; each ridge within a panel is a different time, from the initial discontinuity (bottom) to a fully developed 7-wave fan (top). Since the solution is self-similar, every ridge is a cheap re-sample of the same single solve, not a re-solved problem.
+Here is the Riemann solution to the Brio & Wu (1988) shock tube, the standard coplanar test problem, plotted against the finite-volume scheme in `finite_volume_solution`. Each panel is one physical quantity. `demos/demo_riemann_vs_finite_volume.py` makes this figure, and the same comparison for the non-coplanar Ryu & Jones (1995) "2a" shock tube (`gallery/riemann_vs_finite_volume_ryu_jones_2a.png`).
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/AstroKriel/MHDRiemannSolver/refs/heads/main/gallery/ryu_jones_2a.png" width="100%" />
+  <img src="https://raw.githubusercontent.com/AstroKriel/MHDRiemannSolver/refs/heads/main/gallery/riemann_vs_finite_volume_brio_wu.png" width="70%" />
 </div>
+
+> **Note:** just left of the contact wave, the two solutions differ. This is because the transverse magnetic field is coplanar, so the ideal equations can have more than one solution (Takahashi & Yamada 2012). aegir only supports the regular solution, where a rotational discontinuity flips the direction of the field, and this yields the small dip that you can see in `u_1` (and in `b_1` and `e_tot`). For more detail on why finite-volume schemes find a different solution, see Torrilhon (2003).
 
 ## Getting set up
 
@@ -20,28 +22,20 @@ cd MHDRiemannSolver
 uv sync
 ```
 
-To also install the plotting dependencies needed to run the demos (matplotlib and [jormi](https://github.com/AstroKriel/PythonHelpers), installed from git), use:
+`finite_volume_solution` evolves the same problem with a second-order finite-volume scheme, compiled with numba, so you can see how a simulation approaches the Riemann solution. numba is an optional extra; install it with `pip install aegir[finite-volume]`, or `uv sync --extra finite-volume` in a clone. The development environment already includes it.
 
-```bash
-uv sync --group demo
-```
-
-Run the demo with:
-
-```bash
-uv run demos/demo_ryu_jones_2a.py
-```
-
-`finite_volume_solution` evolves the same problem with a second-order finite-volume scheme, compiled with numba, so you can see how a simulation approaches the Riemann solution. numba is an optional extra; install it with `pip install aegir[finite-volume]`, or `uv sync --extra finite-volume` in a clone. The development environment already includes it. The demo plots every quantity of the Riemann solution against the finite-volume one; edit its setup section to try another problem, grid or time:
+To install what the demos need (matplotlib, [jormi](https://github.com/AstroKriel/PythonHelpers), and numba), use:
 
 ```bash
 uv sync --group demo --extra finite-volume
-uv run demos/demo_riemann_vs_finite_volume.py
 ```
 
-<div align="center">
-  <img src="https://raw.githubusercontent.com/AstroKriel/MHDRiemannSolver/refs/heads/main/gallery/riemann_vs_finite_volume.png" width="70%" />
-</div>
+Run the demos with:
+
+```bash
+uv run demos/demo_riemann_vs_finite_volume.py
+uv run demos/demo_accuracy.py
+```
 
 ## Quick start
 
@@ -100,11 +94,10 @@ MHDRiemannSolver/  # project root
 │   └── probe_robustness.py  # tallies which of 111 problems solve, and why the rest fail
 ├── demos/
 │   ├── demo_accuracy.py  # checks jump conditions and conservation for two solved problems
-│   ├── demo_riemann_vs_finite_volume.py  # plots the Riemann solution against the finite-volume scheme
-│   └── demo_ryu_jones_2a.py  # solves and plots the Ryu & Jones (1995) 2a shock tube
+│   └── demo_riemann_vs_finite_volume.py  # plots the Riemann solution against the finite-volume scheme, per reference problem
 ├── gallery/
-│   ├── riemann_vs_finite_volume.png
-│   └── ryu_jones_2a.png
+│   ├── riemann_vs_finite_volume_brio_wu.png
+│   └── riemann_vs_finite_volume_ryu_jones_2a.png
 ├── utests/  # unit tests, one file per src module, mirroring its folder
 │   ├── waves/
 │   │   └── test_*.py
@@ -117,9 +110,10 @@ MHDRiemannSolver/  # project root
 
 ## References
 
-- Brio, M. & Wu, C. C. (1988), J. Comput. Phys. 75, 400: the coplanar shock tube in `reference_problems`.
+- Brio, M. & Wu, C. C. (1988), J. Comput. Phys. 75, 400: the coplanar shock tube in `reference_problems`, used in the demo.
 - Ryu, D. & Jones, T. W. (1995), ApJ 442, 228: the "2a" shock tube in `reference_problems`, used in the demo.
-- Torrilhon, M. (2003), J. Comput. Phys., doi:10.1016/S0021-9991(03)00347-4: why finite-volume schemes converge to a different solution than the regular one for coplanar problems.
+- Takahashi, K. & Yamada, S. (2012), J. Plasma Phys. 79, 335, doi:10.1017/S0022377812001006: the regular and non-regular solutions of Brio-Wu.
+- Torrilhon, M. (2003), J. Comput. Phys. 192, 73, doi:10.1016/S0021-9991(03)00347-4: why finite-volume schemes converge to a different solution than the regular one for coplanar problems.
 
 ## License
 
