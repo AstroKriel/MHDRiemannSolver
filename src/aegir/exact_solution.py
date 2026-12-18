@@ -25,6 +25,7 @@ from aegir.waves import rarefaction
 ## === CONSTANTS
 ##
 
+## 9 intermediate problems are enough (each costs a root-find, and more rarely help)
 _NUM_INTERMEDIATE_PROBLEMS: int = 9
 
 ##

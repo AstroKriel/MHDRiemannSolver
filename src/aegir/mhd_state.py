@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 ## === CONSTANTS
 ##
 
+## a relative margin well above round-off and far below the gaps between wave speeds
 SPEED_COMPARISON_TOLERANCE: float = 1e-8
 ## the root-find and the rarefaction integration share this tolerance (so neither asks more of the other)
 SOLUTION_RELATIVE_TOLERANCE: float = 1e-10

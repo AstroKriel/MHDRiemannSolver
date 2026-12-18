@@ -220,6 +220,7 @@ def _ensure_supported_fan(
     riemann_problem: RiemannProblem,
 ) -> None:
     """Raise `NotImplementedError` for a zero normal field."""
+    ## with no normal field the slow waves and rotational discontinuities merge into the contact wave
     if riemann_problem.magnetic_field_normal == 0.0:
         raise NotImplementedError(
             "`magnetic_field_normal` must be nonzero; a zero normal field is not yet supported.",

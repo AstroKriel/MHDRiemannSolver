@@ -29,12 +29,6 @@ from aegir.waves import (
 )
 
 ##
-## === CONSTANTS
-##
-
-_INITIAL_FAST_WAVE_PRESSURE_RATIO: float = 1.2
-
-##
 ## === TYPE ALIASES
 ##
 
@@ -229,13 +223,15 @@ def build_initial_guess(
     """Return the starting point of the root-find over the 5 fan parameters."""
     left_pressure = riemann_problem.left_primitive_state.pressure
     right_pressure = riemann_problem.right_primitive_state.pressure
-    return RiemannParams(
-        left_fast_wave_downstream_pressure=left_pressure * _INITIAL_FAST_WAVE_PRESSURE_RATIO,
+    ## start from the weakest fan (the root-find is not sensitive to the guess)
+    initial_guess = RiemannParams(
+        left_fast_wave_downstream_pressure=left_pressure,
         left_rotation_angle=0.0,
         pressure_star=0.5 * (left_pressure + right_pressure),
         right_rotation_angle=0.0,
-        right_fast_wave_downstream_pressure=right_pressure * _INITIAL_FAST_WAVE_PRESSURE_RATIO,
+        right_fast_wave_downstream_pressure=right_pressure,
     )
+    return initial_guess
 
 
 def _build_solved_fan(
@@ -303,7 +299,10 @@ def _compute_contact_residual(
     riemann_problem: riemann_types.RiemannProblem,
     riemann_params: RiemannParams,
 ) -> NDArray[Any]:
-    """Return the velocity and transverse-field jumps at the contact; zero when both fan halves agree."""
+    """
+    Return the velocity and transverse-field jumps at the contact; zero when both fan halves agree. Pressure
+    matches by construction (both slow waves end at `pressure_star`), and density may jump.
+    """
     solved_fan = _build_solved_fan(
         riemann_problem=riemann_problem,
         riemann_params=riemann_params,

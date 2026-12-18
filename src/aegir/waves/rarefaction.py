@@ -27,6 +27,7 @@ from aegir import mhd_state
 ## === CONSTANTS
 ##
 
+## the loosest absolute tolerance that still holds near-zero components to `SOLUTION_RELATIVE_TOLERANCE`
 _RAREFACTION_ABSOLUTE_TOLERANCE: float = 1e-12
 
 ##
@@ -135,6 +136,7 @@ def compute_primitive_eigenvector(
         alpha_fast = math.sqrt(max(sound_speed**2 - c_slow_squared, 0.0) / fast_slow_squared_difference)
         alpha_slow = math.sqrt(max(c_fast_squared - sound_speed**2, 0.0) / fast_slow_squared_difference)
     else:
+        ## where `c_fast == c_slow` every split of the weights gives valid eigenvectors (so an even one)
         alpha_fast = 1.0 / math.sqrt(2.0)
         alpha_slow = 1.0 / math.sqrt(2.0)
     normal_field_sign = math.copysign(1.0, magnetic_field_normal)
@@ -278,11 +280,12 @@ def _integrate_rarefaction_curve(
             upstream_primitive_state.pressure,
         ],
     )
+    ## `DOP853` needs fewer steps than `RK45` at tight tolerances
     rarefaction_ode_solution = scipy_solve_ivp(
         fun=compute_curve_tangent_from_vector,
         t_span=(0.0, numpy.inf),
         y0=initial_vector,
-        method="RK45",
+        method="DOP853",
         dense_output=True,
         events=curve_events,
         rtol=mhd_state.SOLUTION_RELATIVE_TOLERANCE,

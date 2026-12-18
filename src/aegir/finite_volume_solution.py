@@ -20,7 +20,9 @@ from aegir import mhd_state, riemann_types, validate_inputs
 ## === CONSTANTS
 ##
 
+## a safe margin below the stability limit of 1 (accuracy barely changes below it)
 _COURANT_NUMBER: float = 0.5
+## absorbs round-off in evenly spaced positions from `numpy.linspace`
 _SPACING_RELATIVE_TOLERANCE: float = 1e-9
 
 ##

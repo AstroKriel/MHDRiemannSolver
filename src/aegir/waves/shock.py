@@ -215,6 +215,7 @@ def _bracket_relative_speed(
     )
     if wave_family == mhd_state.WaveFamilies.Fast:
         min_relative_speed = upstream_magnetosonic_speeds.c_fast
+        ## downstream pressure rises with speed (so doubling soon overshoots and brackets the root)
         max_relative_speed = 2.0 * min_relative_speed
         while compute_downstream_pressure_at(max_relative_speed) < pressure_downstream:
             max_relative_speed = 2.0 * max_relative_speed
@@ -225,6 +226,7 @@ def _bracket_relative_speed(
             magnetic_field_normal=magnetic_field_normal,
         )
         min_relative_speed = upstream_magnetosonic_speeds.c_slow
+        ## just below `c_alfven` (at it, round-off can leave no compression and `field_ratio` divides by zero)
         max_relative_speed = upstream_c_alfven * (1.0 - mhd_state.SPEED_COMPARISON_TOLERANCE)
         max_pressure_downstream = compute_downstream_pressure_at(max_relative_speed)
         if max_pressure_downstream < pressure_downstream:
