@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 ##
 
 SPEED_COMPARISON_TOLERANCE: float = 1e-8
+SOLUTION_RELATIVE_TOLERANCE: float = 1e-10
 
 ##
 ## === TYPE ALIASES

@@ -2,7 +2,7 @@
 
 An exact solver for the 1D ideal-MHD Riemann problem: given two constant states either side of an initial discontinuity, it root-finds the full 7-wave fan (a fast wave, a rotational discontinuity, and a slow wave on each side of a contact discontinuity) and returns each wave's propagation speed and the resolved state between it and its neighbour. Unlike the approximate Riemann solvers (HLLD, Roe, ...) used inside a CFD code's per-timestep flux update, this one is deliberately slow and exact: it's built for generating reference solutions to validate MHD codes against, not for use inside a simulation's main loop.
 
-This assumes the standard, non-degenerate 7-wave topology: a genuinely nonzero normal field, and initial states whose transverse fields aren't coplanar (coplanar problems, e.g. Brio-Wu, degenerate the rotational discontinuities and aren't reliably solved by this formulation). `RiemannProblem` raises `NotImplementedError` for either case. `solve_riemann_problem` raises `RuntimeError` when the root-find fails or converges to a fan whose waves overlap or whose shocks are not physical.
+This assumes the standard, non-degenerate 7-wave topology: a genuinely nonzero normal field, and initial states whose transverse fields aren't coplanar (coplanar problems, e.g. Brio-Wu, degenerate the rotational discontinuities and aren't reliably solved by this formulation). `RiemannProblem` raises `NotImplementedError` for either case. `solve_riemann_problem` raises `RuntimeError` when the root-find fails or converges to a fan whose waves overlap or whose shocks are not physical. Every solve targets a relative accuracy of `1e-10` (`mhd_state.SOLUTION_RELATIVE_TOLERANCE`), set by the rarefaction integration; solutions made only of discontinuities land closer to round-off. `demos/demo_accuracy.py` shows how far each wave misses its jump conditions, and how far the whole fan misses conservation, so you can check any solution the same way.
 
 Here is the exact solution to the Ryu & Jones (1995) "2a" shock tube, one of the standard non-coplanar test problems for ideal-MHD Riemann solvers, shown evolving over time. Each panel is one physical quantity; each ridge within a panel is a different time, from the initial discontinuity (bottom) to a fully developed 7-wave fan (top). Since the solution is self-similar, every ridge is a cheap re-sample of the same single solve, not a re-solved problem.
 
@@ -82,6 +82,7 @@ MHDRiemannSolver/  # project root
 │       ├── exact_solution.py  # coupled 7-wave root-find; the main entry point
 │       └── reference_problems.py  # published test problems, ready to solve
 ├── demos/
+│   ├── demo_accuracy.py  # checks jump conditions and conservation for two solved problems
 │   └── demo_ryu_jones_2a.py  # solves and plots the Ryu & Jones (1995) 2a shock tube
 ├── gallery/
 │   └── ryu_jones_2a.png

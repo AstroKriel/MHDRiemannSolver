@@ -27,7 +27,6 @@ from aegir import mhd_state
 ## === CONSTANTS
 ##
 
-_RAREFACTION_RELATIVE_TOLERANCE: float = 1e-10
 _RAREFACTION_ABSOLUTE_TOLERANCE: float = 1e-12
 
 ##
@@ -286,7 +285,7 @@ def _integrate_rarefaction_curve(
         method="RK45",
         dense_output=True,
         events=curve_events,
-        rtol=_RAREFACTION_RELATIVE_TOLERANCE,
+        rtol=mhd_state.SOLUTION_RELATIVE_TOLERANCE,
         atol=_RAREFACTION_ABSOLUTE_TOLERANCE,
     )
     if not rarefaction_ode_solution.success:

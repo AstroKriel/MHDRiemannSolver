@@ -186,6 +186,20 @@ class RiemannSolution:
         _ensure_ordered_waves(riemann_solution=self)
         _ensure_shocks_are_physical(riemann_solution=self)
 
+    def list_named_waves(
+        self,
+    ) -> list[tuple[str, Wave]]:
+        """Return the 7 waves left to right, each with its field name."""
+        return [
+            ("left_fast_wave", self.left_fast_wave),
+            ("left_rotation_discontinuity", self.left_rotation_discontinuity),
+            ("left_slow_wave", self.left_slow_wave),
+            ("contact", self.contact),
+            ("right_slow_wave", self.right_slow_wave),
+            ("right_rotation_discontinuity", self.right_rotation_discontinuity),
+            ("right_fast_wave", self.right_fast_wave),
+        ]
+
 
 @dataclass(frozen=True)
 class _RiemannParams:
@@ -261,28 +275,12 @@ def _ensure_supported_fan(
         )
 
 
-def _list_named_waves(
-    *,
-    riemann_solution: RiemannSolution,
-) -> list[tuple[str, Wave]]:
-    """Return the 7 waves of `riemann_solution` left to right, each with its field name."""
-    return [
-        ("left_fast_wave", riemann_solution.left_fast_wave),
-        ("left_rotation_discontinuity", riemann_solution.left_rotation_discontinuity),
-        ("left_slow_wave", riemann_solution.left_slow_wave),
-        ("contact", riemann_solution.contact),
-        ("right_slow_wave", riemann_solution.right_slow_wave),
-        ("right_rotation_discontinuity", riemann_solution.right_rotation_discontinuity),
-        ("right_fast_wave", riemann_solution.right_fast_wave),
-    ]
-
-
 def _ensure_ordered_waves(
     *,
     riemann_solution: RiemannSolution,
 ) -> None:
     """Raise `ValueError` unless each wave has `head_speed <= tail_speed` and ends before the next begins."""
-    named_waves = _list_named_waves(riemann_solution=riemann_solution)
+    named_waves = riemann_solution.list_named_waves()
     max_wave_speed = max(
         max(
             abs(wave.wave_propagation.head_speed),
@@ -701,6 +699,7 @@ def solve_riemann_problem(
             fun=compute_contact_residual_from_vector,
             x0=_compute_params_vector(riemann_params=initial_guess),
             method="hybr",
+            options={"xtol": mhd_state.SOLUTION_RELATIVE_TOLERANCE},
         )
     except ValueError as error:
         raise RuntimeError(
@@ -791,7 +790,7 @@ def sample_snapshot(
         riemann_solution=riemann_solution,
         self_similar_speeds=self_similar_speeds,
     )
-    waves = [wave for _, wave in _list_named_waves(riemann_solution=riemann_solution)]
+    waves = [wave for _, wave in riemann_solution.list_named_waves()]
     snapshot: list[mhd_state.PrimitiveState] = []
     for position_index, self_similar_speed in enumerate(self_similar_speeds):
         if position_index in fan_primitive_states:
