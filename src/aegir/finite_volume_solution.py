@@ -125,7 +125,11 @@ def _compute_conserved_fields(
     momentum_2 = density * primitive_fields[3]
     magnetic_field_transverse_1 = primitive_fields[4]
     magnetic_field_transverse_2 = primitive_fields[5]
-    total_energy = _compute_total_energy(primitive_fields, magnetic_field_normal, gamma)
+    total_energy = _compute_total_energy(
+        primitive_fields=primitive_fields,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
     return (
         density,
         momentum_0,
@@ -182,7 +186,11 @@ def _compute_flux_fields(
     total_pressure = primitive_fields[6] + 0.5 * (
         magnetic_field_normal**2 + magnetic_field_transverse_1**2 + magnetic_field_transverse_2**2
     )
-    total_energy = _compute_total_energy(primitive_fields, magnetic_field_normal, gamma)
+    total_energy = _compute_total_energy(
+        primitive_fields=primitive_fields,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
     total_energy_flux = velocity_normal * (total_energy + total_pressure) - magnetic_field_normal * (
         velocity_normal * magnetic_field_normal + velocity_transverse_1 * magnetic_field_transverse_1 +
         velocity_transverse_2 * magnetic_field_transverse_2
@@ -235,13 +243,20 @@ def _limit_slope(
 
 @numba.njit
 def _reconstruct_face_value(
-    previous_value: float,
-    center_value: float,
-    next_value: float,
+    previous_fields: _CellFields,
+    center_fields: _CellFields,
+    next_fields: _CellFields,
+    field_index: int,
     face_side: float,
 ) -> float:
-    """Return the limited linear value at face `face_side` (-0.5 left, +0.5 right) of the center cell."""
-    limited_slope = _limit_slope(center_value - previous_value, next_value - center_value)
+    """Return the limited linear value of field `field_index` at face `face_side` (-0.5 left, +0.5 right)."""
+    previous_value = previous_fields[field_index]
+    center_value = center_fields[field_index]
+    next_value = next_fields[field_index]
+    limited_slope = _limit_slope(
+        backward_difference=center_value - previous_value,
+        forward_difference=next_value - center_value,
+    )
     face_value = center_value + face_side * limited_slope
     return face_value
 
@@ -254,38 +269,55 @@ def _reconstruct_face_fields(
     face_side: float,
 ) -> _CellFields:
     """Return the limited linear primitive state at face `face_side` (-0.5 left, +0.5 right) of the center."""
-    face_density = _reconstruct_face_value(previous_fields[0], center_fields[0], next_fields[0], face_side)
+    face_density = _reconstruct_face_value(
+        previous_fields=previous_fields,
+        center_fields=center_fields,
+        next_fields=next_fields,
+        field_index=0,
+        face_side=face_side,
+    )
     face_velocity_normal = _reconstruct_face_value(
-        previous_fields[1],
-        center_fields[1],
-        next_fields[1],
-        face_side,
+        previous_fields=previous_fields,
+        center_fields=center_fields,
+        next_fields=next_fields,
+        field_index=1,
+        face_side=face_side,
     )
     face_velocity_transverse_1 = _reconstruct_face_value(
-        previous_fields[2],
-        center_fields[2],
-        next_fields[2],
-        face_side,
+        previous_fields=previous_fields,
+        center_fields=center_fields,
+        next_fields=next_fields,
+        field_index=2,
+        face_side=face_side,
     )
     face_velocity_transverse_2 = _reconstruct_face_value(
-        previous_fields[3],
-        center_fields[3],
-        next_fields[3],
-        face_side,
+        previous_fields=previous_fields,
+        center_fields=center_fields,
+        next_fields=next_fields,
+        field_index=3,
+        face_side=face_side,
     )
     face_magnetic_field_transverse_1 = _reconstruct_face_value(
-        previous_fields[4],
-        center_fields[4],
-        next_fields[4],
-        face_side,
+        previous_fields=previous_fields,
+        center_fields=center_fields,
+        next_fields=next_fields,
+        field_index=4,
+        face_side=face_side,
     )
     face_magnetic_field_transverse_2 = _reconstruct_face_value(
-        previous_fields[5],
-        center_fields[5],
-        next_fields[5],
-        face_side,
+        previous_fields=previous_fields,
+        center_fields=center_fields,
+        next_fields=next_fields,
+        field_index=5,
+        face_side=face_side,
     )
-    face_pressure = _reconstruct_face_value(previous_fields[6], center_fields[6], next_fields[6], face_side)
+    face_pressure = _reconstruct_face_value(
+        previous_fields=previous_fields,
+        center_fields=center_fields,
+        next_fields=next_fields,
+        field_index=6,
+        face_side=face_side,
+    )
     return (
         face_density,
         face_velocity_normal,
@@ -299,16 +331,17 @@ def _reconstruct_face_fields(
 
 @numba.njit
 def _combine_hll_field(
-    left_flux: float,
-    right_flux: float,
-    left_conserved: float,
-    right_conserved: float,
+    left_flux: _CellFields,
+    right_flux: _CellFields,
+    left_conserved: _CellFields,
+    right_conserved: _CellFields,
+    field_index: int,
     slowest_speed: float,
     fastest_speed: float,
 ) -> float:
     hll_flux = (
-        fastest_speed * left_flux - slowest_speed * right_flux + slowest_speed * fastest_speed *
-        (right_conserved - left_conserved)
+        fastest_speed * left_flux[field_index] - slowest_speed * right_flux[field_index] +
+        slowest_speed * fastest_speed * (right_conserved[field_index] - left_conserved[field_index])
     ) / (fastest_speed - slowest_speed)
     return hll_flux
 
@@ -321,12 +354,36 @@ def _compute_hll_flux_fields(
     gamma: float,
 ) -> _CellFields:
     """Return the HLL flux through one face, bounding the fan by the fast speeds on either side."""
-    left_conserved = _compute_conserved_fields(left_primitive_fields, magnetic_field_normal, gamma)
-    right_conserved = _compute_conserved_fields(right_primitive_fields, magnetic_field_normal, gamma)
-    left_flux = _compute_flux_fields(left_primitive_fields, magnetic_field_normal, gamma)
-    right_flux = _compute_flux_fields(right_primitive_fields, magnetic_field_normal, gamma)
-    left_c_fast = _compute_fast_speed(left_primitive_fields, magnetic_field_normal, gamma)
-    right_c_fast = _compute_fast_speed(right_primitive_fields, magnetic_field_normal, gamma)
+    left_conserved = _compute_conserved_fields(
+        primitive_fields=left_primitive_fields,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    right_conserved = _compute_conserved_fields(
+        primitive_fields=right_primitive_fields,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    left_flux = _compute_flux_fields(
+        primitive_fields=left_primitive_fields,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    right_flux = _compute_flux_fields(
+        primitive_fields=right_primitive_fields,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    left_c_fast = _compute_fast_speed(
+        primitive_fields=left_primitive_fields,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    right_c_fast = _compute_fast_speed(
+        primitive_fields=right_primitive_fields,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
     slowest_speed = min(
         left_primitive_fields[1] - left_c_fast,
         right_primitive_fields[1] - right_c_fast,
@@ -338,60 +395,67 @@ def _compute_hll_flux_fields(
         0.0,
     )
     mass_flux = _combine_hll_field(
-        left_flux[0],
-        right_flux[0],
-        left_conserved[0],
-        right_conserved[0],
-        slowest_speed,
-        fastest_speed,
+        left_flux=left_flux,
+        right_flux=right_flux,
+        left_conserved=left_conserved,
+        right_conserved=right_conserved,
+        field_index=0,
+        slowest_speed=slowest_speed,
+        fastest_speed=fastest_speed,
     )
     momentum_0_flux = _combine_hll_field(
-        left_flux[1],
-        right_flux[1],
-        left_conserved[1],
-        right_conserved[1],
-        slowest_speed,
-        fastest_speed,
+        left_flux=left_flux,
+        right_flux=right_flux,
+        left_conserved=left_conserved,
+        right_conserved=right_conserved,
+        field_index=1,
+        slowest_speed=slowest_speed,
+        fastest_speed=fastest_speed,
     )
     momentum_1_flux = _combine_hll_field(
-        left_flux[2],
-        right_flux[2],
-        left_conserved[2],
-        right_conserved[2],
-        slowest_speed,
-        fastest_speed,
+        left_flux=left_flux,
+        right_flux=right_flux,
+        left_conserved=left_conserved,
+        right_conserved=right_conserved,
+        field_index=2,
+        slowest_speed=slowest_speed,
+        fastest_speed=fastest_speed,
     )
     momentum_2_flux = _combine_hll_field(
-        left_flux[3],
-        right_flux[3],
-        left_conserved[3],
-        right_conserved[3],
-        slowest_speed,
-        fastest_speed,
+        left_flux=left_flux,
+        right_flux=right_flux,
+        left_conserved=left_conserved,
+        right_conserved=right_conserved,
+        field_index=3,
+        slowest_speed=slowest_speed,
+        fastest_speed=fastest_speed,
     )
     magnetic_field_transverse_1_flux = _combine_hll_field(
-        left_flux[4],
-        right_flux[4],
-        left_conserved[4],
-        right_conserved[4],
-        slowest_speed,
-        fastest_speed,
+        left_flux=left_flux,
+        right_flux=right_flux,
+        left_conserved=left_conserved,
+        right_conserved=right_conserved,
+        field_index=4,
+        slowest_speed=slowest_speed,
+        fastest_speed=fastest_speed,
     )
     magnetic_field_transverse_2_flux = _combine_hll_field(
-        left_flux[5],
-        right_flux[5],
-        left_conserved[5],
-        right_conserved[5],
-        slowest_speed,
-        fastest_speed,
+        left_flux=left_flux,
+        right_flux=right_flux,
+        left_conserved=left_conserved,
+        right_conserved=right_conserved,
+        field_index=5,
+        slowest_speed=slowest_speed,
+        fastest_speed=fastest_speed,
     )
     total_energy_flux = _combine_hll_field(
-        left_flux[6],
-        right_flux[6],
-        left_conserved[6],
-        right_conserved[6],
-        slowest_speed,
-        fastest_speed,
+        left_flux=left_flux,
+        right_flux=right_flux,
+        left_conserved=left_conserved,
+        right_conserved=right_conserved,
+        field_index=6,
+        slowest_speed=slowest_speed,
+        fastest_speed=fastest_speed,
     )
     return (
         mass_flux,
@@ -429,7 +493,12 @@ def _read_primitive_fields(
         conserved_cells[clamped_index, 5],
         conserved_cells[clamped_index, 6],
     )
-    return _compute_primitive_fields(conserved_fields, magnetic_field_normal, gamma)
+    primitive_fields = _compute_primitive_fields(
+        conserved_fields=conserved_fields,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    return primitive_fields
 
 
 @numba.njit
@@ -441,22 +510,71 @@ def _compute_cell_rate(
     gamma: float,
 ) -> _CellFields:
     """Return the rate of change of cell `cell_index` from the HLL fluxes through its left and right faces."""
-    far_left_fields = _read_primitive_fields(conserved_cells, cell_index - 2, magnetic_field_normal, gamma)
-    left_fields = _read_primitive_fields(conserved_cells, cell_index - 1, magnetic_field_normal, gamma)
-    center_fields = _read_primitive_fields(conserved_cells, cell_index, magnetic_field_normal, gamma)
-    right_fields = _read_primitive_fields(conserved_cells, cell_index + 1, magnetic_field_normal, gamma)
-    far_right_fields = _read_primitive_fields(conserved_cells, cell_index + 2, magnetic_field_normal, gamma)
+    far_left_fields = _read_primitive_fields(
+        conserved_cells=conserved_cells,
+        cell_index=cell_index - 2,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    left_fields = _read_primitive_fields(
+        conserved_cells=conserved_cells,
+        cell_index=cell_index - 1,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    center_fields = _read_primitive_fields(
+        conserved_cells=conserved_cells,
+        cell_index=cell_index,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    right_fields = _read_primitive_fields(
+        conserved_cells=conserved_cells,
+        cell_index=cell_index + 1,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    far_right_fields = _read_primitive_fields(
+        conserved_cells=conserved_cells,
+        cell_index=cell_index + 2,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
+    left_face_fields_from_left_cell = _reconstruct_face_fields(
+        previous_fields=far_left_fields,
+        center_fields=left_fields,
+        next_fields=center_fields,
+        face_side=0.5,
+    )
+    left_face_fields_from_center_cell = _reconstruct_face_fields(
+        previous_fields=left_fields,
+        center_fields=center_fields,
+        next_fields=right_fields,
+        face_side=-0.5,
+    )
+    right_face_fields_from_center_cell = _reconstruct_face_fields(
+        previous_fields=left_fields,
+        center_fields=center_fields,
+        next_fields=right_fields,
+        face_side=0.5,
+    )
+    right_face_fields_from_right_cell = _reconstruct_face_fields(
+        previous_fields=center_fields,
+        center_fields=right_fields,
+        next_fields=far_right_fields,
+        face_side=-0.5,
+    )
     left_face_flux = _compute_hll_flux_fields(
-        _reconstruct_face_fields(far_left_fields, left_fields, center_fields, 0.5),
-        _reconstruct_face_fields(left_fields, center_fields, right_fields, -0.5),
-        magnetic_field_normal,
-        gamma,
+        left_primitive_fields=left_face_fields_from_left_cell,
+        right_primitive_fields=left_face_fields_from_center_cell,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
     )
     right_face_flux = _compute_hll_flux_fields(
-        _reconstruct_face_fields(left_fields, center_fields, right_fields, 0.5),
-        _reconstruct_face_fields(center_fields, right_fields, far_right_fields, -0.5),
-        magnetic_field_normal,
-        gamma,
+        left_primitive_fields=right_face_fields_from_center_cell,
+        right_primitive_fields=right_face_fields_from_right_cell,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
     )
     density_rate = -(right_face_flux[0] - left_face_flux[0]) / cell_width
     momentum_0_rate = -(right_face_flux[1] - left_face_flux[1]) / cell_width
@@ -495,7 +613,13 @@ def _advance_stage(
     num_fields = source_cells.shape[1]
     for parallel_index in numba.prange(num_cells):
         cell_index = numpy.int64(parallel_index)
-        cell_rate = _compute_cell_rate(source_cells, cell_index, cell_width, magnetic_field_normal, gamma)
+        cell_rate = _compute_cell_rate(
+            conserved_cells=source_cells,
+            cell_index=cell_index,
+            cell_width=cell_width,
+            magnetic_field_normal=magnetic_field_normal,
+            gamma=gamma,
+        )
         for field_index in range(num_fields):
             stepped_value = source_cells[cell_index, field_index] + time_step * cell_rate[field_index]
             advanced_value = (
@@ -514,14 +638,23 @@ def _measure_cells(
     fastest_signal_speed = 0.0
     cells_are_physical = True
     for cell_index in range(conserved_cells.shape[0]):
-        primitive_fields = _read_primitive_fields(conserved_cells, cell_index, magnetic_field_normal, gamma)
+        primitive_fields = _read_primitive_fields(
+            conserved_cells=conserved_cells,
+            cell_index=cell_index,
+            magnetic_field_normal=magnetic_field_normal,
+            gamma=gamma,
+        )
         density = primitive_fields[0]
         velocity_normal = primitive_fields[1]
         pressure = primitive_fields[6]
         cell_is_physical = (density > 0.0) and (pressure > 0.0)
         cells_are_physical = cells_are_physical and cell_is_physical
         if cell_is_physical:
-            c_fast = _compute_fast_speed(primitive_fields, magnetic_field_normal, gamma)
+            c_fast = _compute_fast_speed(
+                primitive_fields=primitive_fields,
+                magnetic_field_normal=magnetic_field_normal,
+                gamma=gamma,
+            )
             signal_speed = abs(velocity_normal) + c_fast
             fastest_signal_speed = max(fastest_signal_speed, signal_speed)
     return fastest_signal_speed, cells_are_physical
@@ -595,9 +728,9 @@ def evolve_snapshot(
     current_time = 0.0
     while current_time < time:
         fastest_signal_speed, cells_are_physical = _measure_cells(
-            conserved_cells,
-            magnetic_field_normal,
-            gamma,
+            conserved_cells=conserved_cells,
+            magnetic_field_normal=magnetic_field_normal,
+            gamma=gamma,
         )
         if not cells_are_physical:
             raise RuntimeError(
@@ -608,28 +741,32 @@ def evolve_snapshot(
             time - current_time,
         )
         _advance_stage(
-            conserved_cells,
-            conserved_cells,
-            0.0,
-            time_step,
-            cell_width,
-            magnetic_field_normal,
-            gamma,
-            stage_cells,
+            source_cells=conserved_cells,
+            base_cells=conserved_cells,
+            base_weight=0.0,
+            time_step=time_step,
+            cell_width=cell_width,
+            magnetic_field_normal=magnetic_field_normal,
+            gamma=gamma,
+            advanced_cells=stage_cells,
         )
         _advance_stage(
-            stage_cells,
-            conserved_cells,
-            0.5,
-            time_step,
-            cell_width,
-            magnetic_field_normal,
-            gamma,
-            advanced_cells,
+            source_cells=stage_cells,
+            base_cells=conserved_cells,
+            base_weight=0.5,
+            time_step=time_step,
+            cell_width=cell_width,
+            magnetic_field_normal=magnetic_field_normal,
+            gamma=gamma,
+            advanced_cells=advanced_cells,
         )
         conserved_cells, advanced_cells = advanced_cells, conserved_cells
         current_time += time_step
-    _, cells_are_physical = _measure_cells(conserved_cells, magnetic_field_normal, gamma)
+    _, cells_are_physical = _measure_cells(
+        conserved_cells=conserved_cells,
+        magnetic_field_normal=magnetic_field_normal,
+        gamma=gamma,
+    )
     if not cells_are_physical:
         raise RuntimeError(
             f"finite-volume update produced a non-positive density or pressure by time {current_time}.",
