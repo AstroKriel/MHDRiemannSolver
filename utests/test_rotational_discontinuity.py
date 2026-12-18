@@ -7,11 +7,9 @@
 ## stdlib
 import unittest
 
-## third-party
-import numpy
-
 ## local
 from aegir import (
+    mhd_state,
     rankine_hugoniot,
     reference_problems,
     rotational_discontinuity,
@@ -23,7 +21,6 @@ from aegir import (
 
 _RYU_JONES_2A_PROBLEM = reference_problems.build_ryu_jones_2a_problem()
 _LEFT_PRIMITIVE_STATE = _RYU_JONES_2A_PROBLEM.left_primitive_state
-_RIGHT_PRIMITIVE_STATE = _RYU_JONES_2A_PROBLEM.right_primitive_state
 _MAGNETIC_FIELD_NORMAL = _RYU_JONES_2A_PROBLEM.magnetic_field_normal
 _GAMMA = _RYU_JONES_2A_PROBLEM.gamma
 
@@ -34,65 +31,48 @@ _GAMMA = _RYU_JONES_2A_PROBLEM.gamma
 
 class TestRotationalDiscontinuity_JumpConditions(unittest.TestCase):
 
-    def test_sign_negative_rotation_satisfies_rankine_hugoniot(
+    def test_rotation_moving_at_alfven_speed_satisfies_rankine_hugoniot(
         self,
     ) -> None:
-        angle = 0.7
-        rotation_sign = -1.0
-        downstream_primitive_state = rotational_discontinuity.apply_rotation(
-            upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
-            angle=angle,
-            rotation_sign=rotation_sign,
-        )
-        sqrt_density = numpy.sqrt(_LEFT_PRIMITIVE_STATE.density)
-        shock_speed = _LEFT_PRIMITIVE_STATE.velocity_normal - rotation_sign * _MAGNETIC_FIELD_NORMAL / sqrt_density
-        jump_residual = rankine_hugoniot.compute_jump_residual(
-            upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
-            downstream_primitive_state=downstream_primitive_state,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-            shock_speed=shock_speed,
-        )
-        for component in jump_residual:
-            self.assertAlmostEqual(
-                float(component),
-                0.0,
-                places=10,
-            )
-
-    def test_sign_positive_rotation_satisfies_rankine_hugoniot(
-        self,
-    ) -> None:
-        angle = -0.35
-        rotation_sign = 1.0
-        downstream_primitive_state = rotational_discontinuity.apply_rotation(
-            upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
-            angle=angle,
-            rotation_sign=rotation_sign,
-        )
-        sqrt_density = numpy.sqrt(_RIGHT_PRIMITIVE_STATE.density)
-        shock_speed = _RIGHT_PRIMITIVE_STATE.velocity_normal - rotation_sign * _MAGNETIC_FIELD_NORMAL / sqrt_density
-        jump_residual = rankine_hugoniot.compute_jump_residual(
-            upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
-            downstream_primitive_state=downstream_primitive_state,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-            shock_speed=shock_speed,
-        )
-        for component in jump_residual:
-            self.assertAlmostEqual(
-                float(component),
-                0.0,
-                places=10,
-            )
+        """In each direction, for either sign of `b_0`, the jump must move at `v_0 -/+ c_alfven`."""
+        for wave_direction in mhd_state.WaveDirections:
+            for magnetic_field_normal in (_MAGNETIC_FIELD_NORMAL, -_MAGNETIC_FIELD_NORMAL):
+                with self.subTest(
+                        wave_direction=wave_direction,
+                        magnetic_field_normal=magnetic_field_normal,
+                ):
+                    downstream_primitive_state = rotational_discontinuity.apply_rotation(
+                        upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
+                        magnetic_field_normal=magnetic_field_normal,
+                        angle=0.7,
+                        wave_direction=wave_direction,
+                    )
+                    c_alfven = mhd_state.compute_alfven_speed(
+                        primitive_state=_LEFT_PRIMITIVE_STATE,
+                        magnetic_field_normal=magnetic_field_normal,
+                    )
+                    jump_residual = rankine_hugoniot.compute_jump_residual(
+                        upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
+                        downstream_primitive_state=downstream_primitive_state,
+                        magnetic_field_normal=magnetic_field_normal,
+                        gamma=_GAMMA,
+                        shock_speed=_LEFT_PRIMITIVE_STATE.velocity_normal + wave_direction.sign * c_alfven,
+                    )
+                    for component in jump_residual:
+                        self.assertAlmostEqual(
+                            float(component),
+                            0.0,
+                            places=10,
+                        )
 
     def test_rotation_preserves_density_pressure_and_normal_velocity(
         self,
     ) -> None:
         downstream_primitive_state = rotational_discontinuity.apply_rotation(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
+            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             angle=1.1,
-            rotation_sign=-1.0,
+            wave_direction=mhd_state.WaveDirections.Right,
         )
         self.assertAlmostEqual(
             downstream_primitive_state.density,

@@ -150,24 +150,24 @@ class TestPrimitiveEigenvector_SolvesEigenproblem(unittest.TestCase):
             gamma=_GAMMA,
         )
         for wave_family in mhd_state.WaveFamilies:
-            for wave_speed_sign in (-1.0, 1.0):
+            for wave_direction in mhd_state.WaveDirections:
                 with self.subTest(
                         wave_family=wave_family,
-                        wave_speed_sign=wave_speed_sign,
+                        wave_direction=wave_direction,
                 ):
                     eigenvector = solve_rarefaction.compute_primitive_eigenvector(
                         primitive_state=primitive_state,
                         magnetic_field_normal=magnetic_field_normal,
                         gamma=_GAMMA,
                         wave_family=wave_family,
-                        wave_speed_sign=wave_speed_sign,
+                        wave_direction=wave_direction,
                         transverse_direction=solve_rarefaction.compute_transverse_direction(
                             primitive_state=primitive_state,
                         ),
                     )
                     eigenvalue = (
                         primitive_state.velocity_normal +
-                        wave_speed_sign * magnetosonic_speeds.get_speed(wave_family=wave_family)
+                        wave_direction.sign * magnetosonic_speeds.get_speed(wave_family=wave_family)
                     )
                     residual = flux_jacobian @ eigenvector - eigenvalue * eigenvector
                     self.assertLess(
@@ -210,7 +210,7 @@ class TestPrimitiveEigenvector_IsentropicConsistency(unittest.TestCase):
                     magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
                     gamma=_GAMMA,
                     wave_family=wave_family,
-                    wave_speed_sign=-1.0,
+                    wave_direction=mhd_state.WaveDirections.Left,
                     transverse_direction=solve_rarefaction.compute_transverse_direction(
                         primitive_state=_LEFT_PRIMITIVE_STATE,
                     ),
@@ -239,7 +239,7 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             gamma=_GAMMA,
             pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure - _WEAK_WAVE_PRESSURE_JUMP,
             wave_family=mhd_state.WaveFamilies.Fast,
-            wave_speed_sign=-1.0,
+            wave_direction=mhd_state.WaveDirections.Left,
         )
         shock_solution = solve_shock.solve_shock(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
@@ -278,7 +278,7 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             gamma=_GAMMA,
             pressure_downstream=_RIGHT_PRIMITIVE_STATE.pressure + _WEAK_WAVE_PRESSURE_JUMP,
             wave_family=mhd_state.WaveFamilies.Slow,
-            wave_speed_sign=1.0,
+            wave_direction=mhd_state.WaveDirections.Right,
         )
         shock_solution = solve_shock.solve_shock(
             upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
@@ -320,7 +320,7 @@ class TestSolveRarefaction_StrongWave(unittest.TestCase):
             gamma=_GAMMA,
             pressure_downstream=_STRONG_SLOW_RAREFACTION_PRESSURE_DOWNSTREAM,
             wave_family=mhd_state.WaveFamilies.Slow,
-            wave_speed_sign=-1.0,
+            wave_direction=mhd_state.WaveDirections.Left,
         )
         self.assertAlmostEqual(
             downstream_primitive_state.magnetic_field_transverse_2 /
@@ -357,7 +357,7 @@ class TestSolveRarefaction_FastPressureFloor(unittest.TestCase):
             gamma=_GAMMA,
             pressure_downstream=0.5,
             wave_family=mhd_state.WaveFamilies.Fast,
-            wave_speed_sign=-1.0,
+            wave_direction=mhd_state.WaveDirections.Left,
         )
         self.assertAlmostEqual(
             downstream_primitive_state.magnetic_field_transverse_2 /
@@ -381,7 +381,7 @@ class TestSolveRarefaction_FastPressureFloor(unittest.TestCase):
                 gamma=_GAMMA,
                 pressure_downstream=0.1,
                 wave_family=mhd_state.WaveFamilies.Fast,
-                wave_speed_sign=-1.0,
+                wave_direction=mhd_state.WaveDirections.Left,
             )
 
 
@@ -410,7 +410,7 @@ class TestSampleRarefaction_SelfSimilarity(unittest.TestCase):
             gamma=_GAMMA,
             pressure_downstream=_FAN_PRESSURE_DOWNSTREAM,
             wave_family=mhd_state.WaveFamilies.Fast,
-            wave_speed_sign=-1.0,
+            wave_direction=mhd_state.WaveDirections.Left,
             self_similar_speeds=self_similar_speeds,
         )
 
@@ -423,7 +423,7 @@ class TestSampleRarefaction_SelfSimilarity(unittest.TestCase):
             gamma=_GAMMA,
             pressure_downstream=_FAN_PRESSURE_DOWNSTREAM,
             wave_family=mhd_state.WaveFamilies.Fast,
-            wave_speed_sign=-1.0,
+            wave_direction=mhd_state.WaveDirections.Left,
         )
 
     def test_fan_edges_return_upstream_and_downstream_states(

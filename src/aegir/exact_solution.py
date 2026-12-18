@@ -113,7 +113,7 @@ class _MagnetosonicWave:
     wave_name: str
     wave: Wave
     wave_family: mhd_state.WaveFamilies
-    wave_speed_sign: float
+    wave_direction: mhd_state.WaveDirections
     upstream_primitive_state: mhd_state.PrimitiveState
     downstream_primitive_state: mhd_state.PrimitiveState
 
@@ -311,10 +311,10 @@ def _build_magnetosonic_wave(
     wave: Wave,
     left_primitive_state: mhd_state.PrimitiveState,
     wave_family: mhd_state.WaveFamilies,
-    wave_speed_sign: float,
+    wave_direction: mhd_state.WaveDirections,
 ) -> _MagnetosonicWave:
     """Pair `wave` with the state it moves into and the state it leaves behind."""
-    if wave_speed_sign < 0.0:
+    if wave_direction == mhd_state.WaveDirections.Left:
         upstream_primitive_state = left_primitive_state
         downstream_primitive_state = wave.primitive_state
     else:
@@ -324,7 +324,7 @@ def _build_magnetosonic_wave(
         wave_name=wave_name,
         wave=wave,
         wave_family=wave_family,
-        wave_speed_sign=wave_speed_sign,
+        wave_direction=wave_direction,
         upstream_primitive_state=upstream_primitive_state,
         downstream_primitive_state=downstream_primitive_state,
     )
@@ -341,28 +341,28 @@ def _list_magnetosonic_waves(
             wave=riemann_solution.left_fast_wave,
             left_primitive_state=riemann_solution.riemann_problem.left_primitive_state,
             wave_family=mhd_state.WaveFamilies.Fast,
-            wave_speed_sign=-1.0,
+            wave_direction=mhd_state.WaveDirections.Left,
         ),
         _build_magnetosonic_wave(
             wave_name="left_slow_wave",
             wave=riemann_solution.left_slow_wave,
             left_primitive_state=riemann_solution.left_rotation_discontinuity.primitive_state,
             wave_family=mhd_state.WaveFamilies.Slow,
-            wave_speed_sign=-1.0,
+            wave_direction=mhd_state.WaveDirections.Left,
         ),
         _build_magnetosonic_wave(
             wave_name="right_slow_wave",
             wave=riemann_solution.right_slow_wave,
             left_primitive_state=riemann_solution.contact.primitive_state,
             wave_family=mhd_state.WaveFamilies.Slow,
-            wave_speed_sign=1.0,
+            wave_direction=mhd_state.WaveDirections.Right,
         ),
         _build_magnetosonic_wave(
             wave_name="right_fast_wave",
             wave=riemann_solution.right_fast_wave,
             left_primitive_state=riemann_solution.right_rotation_discontinuity.primitive_state,
             wave_family=mhd_state.WaveFamilies.Fast,
-            wave_speed_sign=1.0,
+            wave_direction=mhd_state.WaveDirections.Right,
         ),
     ]
 
@@ -400,7 +400,7 @@ def _solve_wave(
     gamma: float,
     pressure_downstream: float,
     wave_family: mhd_state.WaveFamilies,
-    wave_speed_sign: float,
+    wave_direction: mhd_state.WaveDirections,
 ) -> _SolvedWave:
     """
     Solve one fast/slow wave, dispatching to a shock or a rarefaction by the
@@ -418,7 +418,7 @@ def _solve_wave(
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             pressure_downstream=pressure_downstream,
-            initial_relative_speed_guess=-wave_speed_sign * c_upstream,
+            initial_relative_speed_guess=-wave_direction.sign * c_upstream,
         )
         return _SolvedWave(
             wave_propagation=WavePropagation(
@@ -436,7 +436,7 @@ def _solve_wave(
             gamma=gamma,
             pressure_downstream=pressure_downstream,
             wave_family=wave_family,
-            wave_speed_sign=wave_speed_sign,
+            wave_direction=wave_direction,
         )
         downstream_magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
             primitive_state=downstream_primitive_state,
@@ -444,8 +444,8 @@ def _solve_wave(
             gamma=gamma,
         )
         c_downstream = downstream_magnetosonic_speeds.get_speed(wave_family=wave_family)
-        head_speed = upstream_primitive_state.velocity_normal + wave_speed_sign * c_upstream
-        tail_speed = downstream_primitive_state.velocity_normal + wave_speed_sign * c_downstream
+        head_speed = upstream_primitive_state.velocity_normal + wave_direction.sign * c_upstream
+        tail_speed = downstream_primitive_state.velocity_normal + wave_direction.sign * c_downstream
         return _SolvedWave(
             wave_propagation=WavePropagation(
                 wave_type=WaveTypes.Rarefaction,
@@ -462,15 +462,19 @@ def _solve_rotation_discontinuity(
     upstream_primitive_state: mhd_state.PrimitiveState,
     magnetic_field_normal: float,
     angle: float,
-    rotation_sign: float,
+    wave_direction: mhd_state.WaveDirections,
 ) -> _SolvedWave:
     """Solve the (sharp) rotational discontinuity that rotates `upstream_primitive_state` by `angle`."""
-    sqrt_density = numpy.sqrt(upstream_primitive_state.density)
-    speed = upstream_primitive_state.velocity_normal - rotation_sign * magnetic_field_normal / sqrt_density
+    c_alfven = mhd_state.compute_alfven_speed(
+        primitive_state=upstream_primitive_state,
+        magnetic_field_normal=magnetic_field_normal,
+    )
+    speed = upstream_primitive_state.velocity_normal + wave_direction.sign * c_alfven
     downstream_primitive_state = rotational_discontinuity.apply_rotation(
         upstream_primitive_state=upstream_primitive_state,
+        magnetic_field_normal=magnetic_field_normal,
         angle=angle,
-        rotation_sign=rotation_sign,
+        wave_direction=wave_direction,
     )
     return _SolvedWave(
         wave_propagation=WavePropagation(
@@ -504,20 +508,6 @@ def _compute_params_vector(
     )
 
 
-def _compute_left_rotation_sign(
-    *,
-    magnetic_field_normal: float,
-) -> float:
-    """
-    Return the rotation sign of the left rotational discontinuity, fixed by the eigenvalue ordering
-    `v_0 - |b_0| / sqrt(rho) < ... < v_0 + |b_0| / sqrt(rho)`; the right one takes the opposite sign.
-    """
-    if magnetic_field_normal >= 0.0:
-        return 1.0
-    else:
-        return -1.0
-
-
 def _build_initial_guess(
     *,
     riemann_problem: RiemannProblem,
@@ -540,23 +530,19 @@ def _build_solved_fan(
     riemann_params: _RiemannParams,
 ) -> _SolvedFan:
     """Solve all 6 waves for one candidate `riemann_params`, left and right, out to the contact."""
-    left_rotation_sign = _compute_left_rotation_sign(
-        magnetic_field_normal=riemann_problem.magnetic_field_normal,
-    )
-    right_rotation_sign = -left_rotation_sign
     left_fast_solved_wave = _solve_wave(
         upstream_primitive_state=riemann_problem.left_primitive_state,
         magnetic_field_normal=riemann_problem.magnetic_field_normal,
         gamma=riemann_problem.gamma,
         pressure_downstream=riemann_params.left_fast_wave_downstream_pressure,
         wave_family=mhd_state.WaveFamilies.Fast,
-        wave_speed_sign=-1.0,
+        wave_direction=mhd_state.WaveDirections.Left,
     )
     left_rotation_discontinuity_solved_wave = _solve_rotation_discontinuity(
         upstream_primitive_state=left_fast_solved_wave.downstream_primitive_state,
         magnetic_field_normal=riemann_problem.magnetic_field_normal,
         angle=riemann_params.left_rotation_angle,
-        rotation_sign=left_rotation_sign,
+        wave_direction=mhd_state.WaveDirections.Left,
     )
     left_slow_solved_wave = _solve_wave(
         upstream_primitive_state=left_rotation_discontinuity_solved_wave.downstream_primitive_state,
@@ -564,7 +550,7 @@ def _build_solved_fan(
         gamma=riemann_problem.gamma,
         pressure_downstream=riemann_params.pressure_star,
         wave_family=mhd_state.WaveFamilies.Slow,
-        wave_speed_sign=-1.0,
+        wave_direction=mhd_state.WaveDirections.Left,
     )
     right_fast_solved_wave = _solve_wave(
         upstream_primitive_state=riemann_problem.right_primitive_state,
@@ -572,13 +558,13 @@ def _build_solved_fan(
         gamma=riemann_problem.gamma,
         pressure_downstream=riemann_params.right_fast_wave_downstream_pressure,
         wave_family=mhd_state.WaveFamilies.Fast,
-        wave_speed_sign=1.0,
+        wave_direction=mhd_state.WaveDirections.Right,
     )
     right_rotation_discontinuity_solved_wave = _solve_rotation_discontinuity(
         upstream_primitive_state=right_fast_solved_wave.downstream_primitive_state,
         magnetic_field_normal=riemann_problem.magnetic_field_normal,
         angle=riemann_params.right_rotation_angle,
-        rotation_sign=right_rotation_sign,
+        wave_direction=mhd_state.WaveDirections.Right,
     )
     right_slow_solved_wave = _solve_wave(
         upstream_primitive_state=right_rotation_discontinuity_solved_wave.downstream_primitive_state,
@@ -586,7 +572,7 @@ def _build_solved_fan(
         gamma=riemann_problem.gamma,
         pressure_downstream=riemann_params.pressure_star,
         wave_family=mhd_state.WaveFamilies.Slow,
-        wave_speed_sign=1.0,
+        wave_direction=mhd_state.WaveDirections.Right,
     )
     return _SolvedFan(
         left_fast_solved_wave=left_fast_solved_wave,
@@ -757,7 +743,7 @@ def _sample_rarefaction_fans(
                 gamma=riemann_solution.riemann_problem.gamma,
                 pressure_downstream=magnetosonic_wave.downstream_primitive_state.pressure,
                 wave_family=magnetosonic_wave.wave_family,
-                wave_speed_sign=magnetosonic_wave.wave_speed_sign,
+                wave_direction=magnetosonic_wave.wave_direction,
                 self_similar_speeds=self_similar_speeds[fan_indices],
             )
             fan_primitive_states.update(

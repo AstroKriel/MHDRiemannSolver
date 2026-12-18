@@ -4,6 +4,9 @@
 ## === DEPENDENCIES
 ##
 
+## stdlib
+import math
+
 ## third-party
 import numpy
 
@@ -33,15 +36,16 @@ def rotate_transverse_field(
 def apply_rotation(
     *,
     upstream_primitive_state: mhd_state.PrimitiveState,
+    magnetic_field_normal: float,
     angle: float,
-    rotation_sign: float,
+    wave_direction: mhd_state.WaveDirections,
 ) -> mhd_state.PrimitiveState:
     """
     Rotate the transverse field of `upstream_primitive_state` by `angle` radians across a rotational
-    discontinuity; density, pressure and normal velocity carry over.
-
-    `rotation_sign` is `+1.0` or `-1.0` and selects the characteristic the discontinuity moves along.
+    discontinuity moving along `v_0 - c_alfven` or `v_0 + c_alfven`, as `wave_direction` sets; density,
+    pressure and normal velocity carry over.
     """
+    velocity_jump_sign = -wave_direction.sign * math.copysign(1.0, magnetic_field_normal)
     new_magnetic_field_transverse_1, new_magnetic_field_transverse_2 = rotate_transverse_field(
         magnetic_field_transverse_1=upstream_primitive_state.magnetic_field_transverse_1,
         magnetic_field_transverse_2=upstream_primitive_state.magnetic_field_transverse_2,
@@ -52,11 +56,11 @@ def apply_rotation(
     inverse_sqrt_density = 1.0 / numpy.sqrt(upstream_primitive_state.density)
     velocity_transverse_1_downstream = (
         upstream_primitive_state.velocity_transverse_1 +
-        rotation_sign * delta_magnetic_field_transverse_1 * inverse_sqrt_density
+        velocity_jump_sign * delta_magnetic_field_transverse_1 * inverse_sqrt_density
     )
     velocity_transverse_2_downstream = (
         upstream_primitive_state.velocity_transverse_2 +
-        rotation_sign * delta_magnetic_field_transverse_2 * inverse_sqrt_density
+        velocity_jump_sign * delta_magnetic_field_transverse_2 * inverse_sqrt_density
     )
     return mhd_state.PrimitiveState(
         density=upstream_primitive_state.density,

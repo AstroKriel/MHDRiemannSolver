@@ -35,6 +35,23 @@ class WaveFamilies(str, Enum):
     Slow = "slow"
 
 
+class WaveDirections(str, Enum):
+    """The way a wave moves relative to the flow: `Left` along `v_0 - c`, `Right` along `v_0 + c`."""
+
+    Left = "left"
+    Right = "right"
+
+    @property
+    def sign(
+        self,
+    ) -> float:
+        """Return the sign of `c` in `v_0 +/- c`: `-1.0` for `Left`, `+1.0` for `Right`."""
+        if self == WaveDirections.Left:
+            return -1.0
+        else:
+            return 1.0
+
+
 @dataclass(frozen=True)
 class PrimitiveState:
     """A pointwise ideal-MHD primitive state; the shared `magnetic_field_normal` is not stored."""

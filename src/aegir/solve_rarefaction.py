@@ -109,13 +109,13 @@ def compute_primitive_eigenvector(
     magnetic_field_normal: float,
     gamma: float,
     wave_family: mhd_state.WaveFamilies,
-    wave_speed_sign: float,
+    wave_direction: mhd_state.WaveDirections,
     transverse_direction: tuple[float, float],
 ) -> PrimitiveVector:
     """
-    Return the right eigenvector of the `v_0 + c_fast` or `v_0 + c_slow` characteristic (signed by
-    `wave_speed_sign`), ordered `(rho, v_0, v_1, v_2, b_1, b_2, p)`, in the normalisation of Roe & Balsara
-    (1996), SIAM J. Appl. Math. 56, 57, which stays finite where `c_fast` or `c_slow` meets `c_alfven`.
+    Return the right eigenvector of the `wave_family` characteristic moving in `wave_direction`, ordered
+    `(rho, v_0, v_1, v_2, b_1, b_2, p)`, in the normalisation of Roe & Balsara (1996), SIAM J. Appl. Math.
+    56, 57, which stays finite where `c_fast` or `c_slow` meets `c_alfven`.
     """
     density = primitive_state.density
     sound_speed = mhd_state.compute_sound_speed(
@@ -142,18 +142,18 @@ def compute_primitive_eigenvector(
     if wave_family == mhd_state.WaveFamilies.Fast:
         amplitude = alpha_fast
         characteristic_speed = c_fast
-        transverse_velocity_scale = -wave_speed_sign * alpha_slow * c_slow * normal_field_sign
+        transverse_velocity_scale = -wave_direction.sign * alpha_slow * c_slow * normal_field_sign
         transverse_field_scale = alpha_slow * math.sqrt(density) * sound_speed
     else:
         amplitude = alpha_slow
         characteristic_speed = c_slow
-        transverse_velocity_scale = wave_speed_sign * alpha_fast * c_fast * normal_field_sign
+        transverse_velocity_scale = wave_direction.sign * alpha_fast * c_fast * normal_field_sign
         transverse_field_scale = -alpha_fast * math.sqrt(density) * sound_speed
     direction_1, direction_2 = transverse_direction
     return numpy.array(
         [
             density * amplitude,
-            wave_speed_sign * amplitude * characteristic_speed,
+            wave_direction.sign * amplitude * characteristic_speed,
             transverse_velocity_scale * direction_1,
             transverse_velocity_scale * direction_2,
             transverse_field_scale * direction_1,
@@ -194,7 +194,7 @@ def _compute_curve_tangent(
     magnetic_field_normal: float,
     gamma: float,
     wave_family: mhd_state.WaveFamilies,
-    wave_speed_sign: float,
+    wave_direction: mhd_state.WaveDirections,
     transverse_direction: tuple[float, float],
     pressure_orientation: float,
 ) -> _CurveVector:
@@ -213,7 +213,7 @@ def _compute_curve_tangent(
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
         wave_family=wave_family,
-        wave_speed_sign=wave_speed_sign,
+        wave_direction=wave_direction,
         transverse_direction=transverse_direction,
     )
     direction_1, direction_2 = transverse_direction
@@ -229,7 +229,7 @@ def _integrate_rarefaction_curve(
     gamma: float,
     pressure_downstream: float,
     wave_family: mhd_state.WaveFamilies,
-    wave_speed_sign: float,
+    wave_direction: mhd_state.WaveDirections,
 ) -> _RarefactionCurve:
     """
     Integrate along the `wave_family` integral curve from `upstream_primitive_state` until the pressure
@@ -250,7 +250,7 @@ def _integrate_rarefaction_curve(
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             wave_family=wave_family,
-            wave_speed_sign=wave_speed_sign,
+            wave_direction=wave_direction,
             transverse_direction=transverse_direction,
             pressure_orientation=pressure_orientation,
         )
@@ -315,7 +315,7 @@ def solve_rarefaction(
     gamma: float,
     pressure_downstream: float,
     wave_family: mhd_state.WaveFamilies,
-    wave_speed_sign: float,
+    wave_direction: mhd_state.WaveDirections,
 ) -> mhd_state.PrimitiveState:
     """
     Integrate along the fast/slow integral curve from `upstream_primitive_state` until the pressure reaches
@@ -323,11 +323,6 @@ def solve_rarefaction(
 
     Raises `ValueError` if the transverse field vanishes first: a fast rarefaction can lower the pressure only
     to a floor, where its transverse field reaches zero.
-
-    Parameters
-    ---
-    - `wave_speed_sign`:
-        `+1.0` for the `v_0 + c_fast` or `v_0 + c_slow` branch; `-1.0` for `v_0 - c_fast` or `v_0 - c_slow`.
     """
     rarefaction_curve = _integrate_rarefaction_curve(
         upstream_primitive_state=upstream_primitive_state,
@@ -335,7 +330,7 @@ def solve_rarefaction(
         gamma=gamma,
         pressure_downstream=pressure_downstream,
         wave_family=wave_family,
-        wave_speed_sign=wave_speed_sign,
+        wave_direction=wave_direction,
     )
     final_curve_vector = rarefaction_curve.final_curve_vector
     return mhd_state.PrimitiveState(
@@ -356,7 +351,7 @@ def _compute_speed_residual(
     self_similar_speed: float,
     magnetic_field_normal: float,
     wave_family: mhd_state.WaveFamilies,
-    wave_speed_sign: float,
+    wave_direction: mhd_state.WaveDirections,
 ) -> float:
     """Return the `wave_family` characteristic speed at `curve_length` minus `self_similar_speed`."""
     primitive_state = rarefaction_curve.build_primitive_state(curve_length=curve_length)
@@ -367,7 +362,7 @@ def _compute_speed_residual(
     )
     characteristic_speed = (
         primitive_state.velocity_normal +
-        wave_speed_sign * magnetosonic_speeds.get_speed(wave_family=wave_family)
+        wave_direction.sign * magnetosonic_speeds.get_speed(wave_family=wave_family)
     )
     return characteristic_speed - self_similar_speed
 
@@ -378,7 +373,7 @@ def _find_matching_curve_length(
     self_similar_speed: float,
     magnetic_field_normal: float,
     wave_family: mhd_state.WaveFamilies,
-    wave_speed_sign: float,
+    wave_direction: mhd_state.WaveDirections,
 ) -> float:
     """
     Return the curve length where the characteristic speed equals `self_similar_speed`, or the nearer end
@@ -394,7 +389,7 @@ def _find_matching_curve_length(
             self_similar_speed=self_similar_speed,
             magnetic_field_normal=magnetic_field_normal,
             wave_family=wave_family,
-            wave_speed_sign=wave_speed_sign,
+            wave_direction=wave_direction,
         )
 
     start_speed_residual = compute_speed_residual_at(0.0)
@@ -419,7 +414,7 @@ def sample_rarefaction(
     gamma: float,
     pressure_downstream: float,
     wave_family: mhd_state.WaveFamilies,
-    wave_speed_sign: float,
+    wave_direction: mhd_state.WaveDirections,
     self_similar_speeds: NDArray[Any],
 ) -> list[mhd_state.PrimitiveState]:
     """
@@ -433,7 +428,7 @@ def sample_rarefaction(
         gamma=gamma,
         pressure_downstream=pressure_downstream,
         wave_family=wave_family,
-        wave_speed_sign=wave_speed_sign,
+        wave_direction=wave_direction,
     )
     sampled_primitive_states: list[mhd_state.PrimitiveState] = []
     for self_similar_speed in self_similar_speeds:
@@ -442,7 +437,7 @@ def sample_rarefaction(
             self_similar_speed=float(self_similar_speed),
             magnetic_field_normal=magnetic_field_normal,
             wave_family=wave_family,
-            wave_speed_sign=wave_speed_sign,
+            wave_direction=wave_direction,
         )
         sampled_primitive_states.append(rarefaction_curve.build_primitive_state(curve_length=curve_length))
     return sampled_primitive_states
