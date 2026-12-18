@@ -68,7 +68,7 @@ testpaths = ["utests"]
 ##
 
 [tool.basedpyright]
-include = ["src", "demos", "utests", "dev"]
+include = ["src", "demos", "utests"]
 extraPaths = ["src"]
 
 ## --- rules to enforce

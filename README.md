@@ -86,11 +86,10 @@ MHDRiemannSolver/  # project root
 │       │   └── rotational_discontinuity.py  # rotation of the transverse field across an Alfven wave
 │       ├── validate_inputs.py  # `ensure_*` checks for user inputs
 │       ├── riemann_types.py  # the problem, the solved fan and its waves, and the checks they run when built
-│       ├── exact_solution.py  # coupled 7-wave root-find and snapshot sampling; the main entry point
+│       ├── _solve_fan.py  # the coupled 7-wave root-find behind `solve_riemann_problem`
+│       ├── exact_solution.py  # `solve_riemann_problem` and `sample_snapshot`; the main entry point
 │       ├── finite_volume_solution.py  # second-order HLL scheme that evolves the same problem on a grid
 │       └── reference_problems.py  # published test problems, ready to solve
-├── dev/
-│   └── probe_robustness.py  # tallies which of 111 problems solve, and why the rest fail
 ├── demos/
 │   └── demo_riemann_vs_finite_volume.py  # plots the Riemann solution against the finite-volume scheme, per reference problem
 ├── gallery/

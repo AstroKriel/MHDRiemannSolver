@@ -14,6 +14,7 @@ import numpy
 
 ## local
 from aegir import (
+    _solve_fan,
     exact_solution,
     mhd_state,
     rankine_hugoniot,
@@ -525,7 +526,7 @@ class TestSolveRiemannProblem_ViaIntermediateProblems(unittest.TestCase):
         intermediate_riemann_params = exact_solution._solve_via_intermediate_problems(
             riemann_problem=_RYU_JONES_2A_PROBLEM,
         )
-        intermediate_riemann_solution = exact_solution._build_riemann_solution_from_params(
+        intermediate_riemann_solution = _solve_fan.build_riemann_solution_from_params(
             riemann_problem=_RYU_JONES_2A_PROBLEM,
             riemann_params=intermediate_riemann_params,
         )
