@@ -85,6 +85,7 @@ _TABLE_2A_REGIONS = _Table2ARegions(
 )
 
 _RYU_JONES_2A_PROBLEM = reference_problems.build_ryu_jones_2a_problem()
+_BRIO_WU_PROBLEM = reference_problems.build_brio_wu_problem()
 _TWO_LEFT_RAREFACTIONS_PROBLEM = riemann_types.RiemannProblem(
     left_primitive_state=mhd_state.PrimitiveState(
         density=1.0,
@@ -284,6 +285,83 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
             expected_right_fast_wave,
             places=3,
         )
+
+
+class TestSolveRiemannProblem_BrioWu(unittest.TestCase):
+
+    def test_waves_form_the_regular_solution(
+        self,
+    ) -> None:
+        """
+        The regular solution has fast rarefactions, rotational discontinuities and slow shocks; schemes find a
+        compound wave on the left instead.
+        """
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_BRIO_WU_PROBLEM)
+        expected_wave_types = {
+            "left_fast_wave": riemann_types.WaveTypes.Rarefaction,
+            "left_rotation_discontinuity": riemann_types.WaveTypes.RotationalDiscontinuity,
+            "left_slow_wave": riemann_types.WaveTypes.Shock,
+            "contact": riemann_types.WaveTypes.Contact,
+            "right_slow_wave": riemann_types.WaveTypes.Shock,
+            "right_rotation_discontinuity": riemann_types.WaveTypes.RotationalDiscontinuity,
+            "right_fast_wave": riemann_types.WaveTypes.Rarefaction,
+        }
+        for wave_name, wave in riemann_solution.list_named_waves():
+            with self.subTest(wave_name=wave_name):
+                self.assertEqual(wave.wave_propagation.wave_type, expected_wave_types[wave_name])
+
+    def test_left_rotational_discontinuity_reverses_the_field(
+        self,
+    ) -> None:
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_BRIO_WU_PROBLEM)
+        upstream_primitive_state = riemann_solution.left_fast_wave.primitive_state
+        downstream_primitive_state = riemann_solution.left_rotation_discontinuity.primitive_state
+        self.assertAlmostEqual(
+            downstream_primitive_state.magnetic_field_transverse_1,
+            -upstream_primitive_state.magnetic_field_transverse_1,
+            places=9,
+        )
+
+    def test_fan_stays_coplanar(
+        self,
+    ) -> None:
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_BRIO_WU_PROBLEM)
+        for wave_name, wave in riemann_solution.list_named_waves():
+            with self.subTest(wave_name=wave_name):
+                self.assertAlmostEqual(
+                    wave.primitive_state.magnetic_field_transverse_2,
+                    0.0,
+                    places=9,
+                )
+
+
+class TestSolveRiemannProblem_ViaIntermediateProblems(unittest.TestCase):
+
+    def test_intermediate_problems_match_direct_solve_on_ryu_jones_2a(
+        self,
+    ) -> None:
+        direct_riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
+        intermediate_riemann_params = exact_solution._solve_via_intermediate_problems(
+            riemann_problem=_RYU_JONES_2A_PROBLEM,
+        )
+        intermediate_riemann_solution = exact_solution._build_riemann_solution_from_params(
+            riemann_problem=_RYU_JONES_2A_PROBLEM,
+            riemann_params=intermediate_riemann_params,
+        )
+        for (wave_name, direct_wave), (_, intermediate_wave) in zip(
+                direct_riemann_solution.list_named_waves(),
+                intermediate_riemann_solution.list_named_waves(),
+        ):
+            for field_name, direct_value in vars(direct_wave.primitive_state).items():
+                with self.subTest(
+                        wave_name=wave_name,
+                        field_name=field_name,
+                ):
+                    self.assertAlmostEqual(
+                        getattr(intermediate_wave.primitive_state, field_name),
+                        direct_value,
+                        places=9,
+                    )
 
 
 class TestSampleSnapshot_ReturnsCorrectRegion(unittest.TestCase):

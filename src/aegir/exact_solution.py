@@ -5,6 +5,7 @@
 ##
 
 ## stdlib
+import math
 from dataclasses import dataclass
 from typing import (
     Any,
@@ -34,6 +35,7 @@ from aegir.waves import (
 ##
 
 _INITIAL_FAST_WAVE_PRESSURE_RATIO: float = 1.2
+_NUM_INTERMEDIATE_PROBLEMS: int = 9
 
 ##
 ## === TYPE ALIASES
@@ -388,15 +390,43 @@ def _build_riemann_solution(
     )
 
 
-def solve_riemann_problem(
+def _build_riemann_solution_from_params(
     *,
     riemann_problem: riemann_types.RiemannProblem,
+    riemann_params: _RiemannParams,
 ) -> riemann_types.RiemannSolution:
-    """
-    Solve the 7-wave 1D ideal-MHD Riemann problem by root-finding the 5 parameters that pin down the fan;
-    each fast and slow wave becomes a shock or a rarefaction as the solve finds, not by assumption.
-    """
-    initial_guess = _build_initial_guess(riemann_problem=riemann_problem)
+    solved_fan = _build_solved_fan(
+        riemann_problem=riemann_problem,
+        riemann_params=riemann_params,
+    )
+    riemann_solution = _build_riemann_solution(
+        riemann_problem=riemann_problem,
+        solved_fan=solved_fan,
+    )
+    return riemann_solution
+
+
+def _ensure_physical_fan(
+    *,
+    riemann_problem: riemann_types.RiemannProblem,
+    riemann_params: _RiemannParams,
+) -> None:
+    """Raise `RuntimeError` when `riemann_params` give overlapping waves or unphysical shocks."""
+    try:
+        _build_riemann_solution_from_params(
+            riemann_problem=riemann_problem,
+            riemann_params=riemann_params,
+        )
+    except ValueError as error:
+        raise RuntimeError("riemann-problem root-find converged to an unphysical fan.") from error
+
+
+def _solve_from_initial_guess(
+    *,
+    riemann_problem: riemann_types.RiemannProblem,
+    initial_guess: _RiemannParams,
+) -> _RiemannParams:
+    """Root-find the 5 fan parameters from `initial_guess`; raise `RuntimeError` for an unphysical fan."""
 
     def compute_contact_residual_from_vector(
         params_vector: _ParamsVector,
@@ -420,17 +450,150 @@ def solve_riemann_problem(
     if not contact_residual_root.success:
         scipy_message = contact_residual_root.message.rstrip(".")
         raise RuntimeError(f"riemann-problem root-find did not converge: {scipy_message}.")
-    solved_fan = _build_solved_fan(
+    riemann_params = _RiemannParams.from_params_vector(params_vector=contact_residual_root.x)
+    _ensure_physical_fan(
         riemann_problem=riemann_problem,
-        riemann_params=_RiemannParams.from_params_vector(params_vector=contact_residual_root.x),
+        riemann_params=riemann_params,
     )
-    try:
-        return _build_riemann_solution(
+    return riemann_params
+
+
+def _compute_weighted_average(
+    *,
+    left_value: float,
+    right_value: float,
+    right_weight: float,
+) -> float:
+    weighted_average = left_value + right_weight * (right_value - left_value)
+    return weighted_average
+
+
+def _build_intermediate_problem(
+    *,
+    riemann_problem: riemann_types.RiemannProblem,
+    right_weight: float,
+) -> riemann_types.RiemannProblem:
+    """
+    Return `riemann_problem` with its right state replaced by a weighted average of the left and right states,
+    `right_weight` on the right one: density, pressure and velocities directly, the transverse field by
+    magnitude and angle so it turns rather than passing through zero.
+    """
+    left_primitive_state = riemann_problem.left_primitive_state
+    right_primitive_state = riemann_problem.right_primitive_state
+    left_field_magnitude = math.hypot(
+        left_primitive_state.magnetic_field_transverse_1,
+        left_primitive_state.magnetic_field_transverse_2,
+    )
+    right_field_magnitude = math.hypot(
+        right_primitive_state.magnetic_field_transverse_1,
+        right_primitive_state.magnetic_field_transverse_2,
+    )
+    left_field_phase = math.atan2(
+        left_primitive_state.magnetic_field_transverse_2,
+        left_primitive_state.magnetic_field_transverse_1,
+    )
+    right_field_phase = math.atan2(
+        right_primitive_state.magnetic_field_transverse_2,
+        right_primitive_state.magnetic_field_transverse_1,
+    )
+    field_turn_angle = math.remainder(right_field_phase - left_field_phase, 2.0 * math.pi)
+    intermediate_field_magnitude = _compute_weighted_average(
+        left_value=left_field_magnitude,
+        right_value=right_field_magnitude,
+        right_weight=right_weight,
+    )
+    intermediate_field_phase = left_field_phase + right_weight * field_turn_angle
+    intermediate_right_primitive_state = mhd_state.PrimitiveState(
+        density=_compute_weighted_average(
+            left_value=left_primitive_state.density,
+            right_value=right_primitive_state.density,
+            right_weight=right_weight,
+        ),
+        velocity_normal=_compute_weighted_average(
+            left_value=left_primitive_state.velocity_normal,
+            right_value=right_primitive_state.velocity_normal,
+            right_weight=right_weight,
+        ),
+        velocity_transverse_1=_compute_weighted_average(
+            left_value=left_primitive_state.velocity_transverse_1,
+            right_value=right_primitive_state.velocity_transverse_1,
+            right_weight=right_weight,
+        ),
+        velocity_transverse_2=_compute_weighted_average(
+            left_value=left_primitive_state.velocity_transverse_2,
+            right_value=right_primitive_state.velocity_transverse_2,
+            right_weight=right_weight,
+        ),
+        magnetic_field_transverse_1=intermediate_field_magnitude * math.cos(intermediate_field_phase),
+        magnetic_field_transverse_2=intermediate_field_magnitude * math.sin(intermediate_field_phase),
+        pressure=_compute_weighted_average(
+            left_value=left_primitive_state.pressure,
+            right_value=right_primitive_state.pressure,
+            right_weight=right_weight,
+        ),
+    )
+    intermediate_problem = riemann_types.RiemannProblem(
+        left_primitive_state=left_primitive_state,
+        right_primitive_state=intermediate_right_primitive_state,
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        gamma=riemann_problem.gamma,
+    )
+    return intermediate_problem
+
+
+def _solve_via_intermediate_problems(
+    *,
+    riemann_problem: riemann_types.RiemannProblem,
+) -> _RiemannParams:
+    """
+    Solve `riemann_problem` by numerical continuation: solve `_NUM_INTERMEDIATE_PROBLEMS` problems whose right
+    state moves over from the left one, then `riemann_problem` itself, each seeded with the answer before.
+    """
+    num_problems = _NUM_INTERMEDIATE_PROBLEMS + 1
+    intermediate_problems = [
+        _build_intermediate_problem(
             riemann_problem=riemann_problem,
-            solved_fan=solved_fan,
+            right_weight=_problem_index / num_problems,
+        ) for _problem_index in range(1, num_problems)
+    ]
+    ordered_riemann_problems = [*intermediate_problems, riemann_problem]
+    riemann_params = _build_initial_guess(riemann_problem=intermediate_problems[0])
+    for problem_index, ordered_riemann_problem in enumerate(ordered_riemann_problems, start=1):
+        try:
+            riemann_params = _solve_from_initial_guess(
+                riemann_problem=ordered_riemann_problem,
+                initial_guess=riemann_params,
+            )
+        except RuntimeError as error:
+            raise RuntimeError(
+                "riemann-problem solve via intermediate problems failed at problem "
+                f"{problem_index} of {num_problems}.",
+            ) from error
+    return riemann_params
+
+
+def solve_riemann_problem(
+    *,
+    riemann_problem: riemann_types.RiemannProblem,
+) -> riemann_types.RiemannSolution:
+    """
+    Solve the 7-wave 1D ideal-MHD Riemann problem by root-finding the 5 parameters that pin down the fan;
+    each fast and slow wave becomes a shock or a rarefaction as the solve finds, not by assumption. When the
+    root-find from the default guess fails, the solve goes via intermediate problems instead.
+    """
+    initial_guess = _build_initial_guess(riemann_problem=riemann_problem)
+    try:
+        riemann_params = _solve_from_initial_guess(
+            riemann_problem=riemann_problem,
+            initial_guess=initial_guess,
         )
-    except ValueError as error:
-        raise RuntimeError("riemann-problem root-find converged to an unphysical fan.") from error
+    except RuntimeError:
+        riemann_params = _solve_via_intermediate_problems(riemann_problem=riemann_problem)
+    riemann_solution = _build_riemann_solution_from_params(
+        riemann_problem=riemann_problem,
+        riemann_params=riemann_params,
+    )
+    return riemann_solution
 
 
 ##

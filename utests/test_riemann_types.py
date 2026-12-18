@@ -12,9 +12,7 @@ import unittest
 ## local
 from aegir import (
     exact_solution,
-    mhd_state,
     reference_problems,
-    riemann_types,
 )
 
 ##
@@ -97,33 +95,6 @@ class TestRiemannProblem_RejectsUnsupportedFans(unittest.TestCase):
             dataclasses.replace(
                 _RYU_JONES_2A_PROBLEM,
                 magnetic_field_normal=0.0,
-            )
-
-    def test_coplanar_brio_wu_shock_tube_raises(
-        self,
-    ) -> None:
-        with self.assertRaises(NotImplementedError):
-            riemann_types.RiemannProblem(
-                left_primitive_state=mhd_state.PrimitiveState(
-                    density=1.0,
-                    velocity_normal=0.0,
-                    velocity_transverse_1=0.0,
-                    velocity_transverse_2=0.0,
-                    magnetic_field_transverse_1=1.0,
-                    magnetic_field_transverse_2=0.0,
-                    pressure=1.0,
-                ),
-                right_primitive_state=mhd_state.PrimitiveState(
-                    density=0.125,
-                    velocity_normal=0.0,
-                    velocity_transverse_1=0.0,
-                    velocity_transverse_2=0.0,
-                    magnetic_field_transverse_1=-1.0,
-                    magnetic_field_transverse_2=0.0,
-                    pressure=0.1,
-                ),
-                magnetic_field_normal=0.75,
-                gamma=2.0,
             )
 
 

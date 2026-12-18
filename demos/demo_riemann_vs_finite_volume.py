@@ -81,6 +81,7 @@ HAND_BUILT_PROBLEM = riemann_types.RiemannProblem(
 )
 ## keep every wave inside the unit domain by SNAPSHOT_TIME; some problems raise RuntimeError, since
 ## aegir's Riemann solver does not yet handle them
+## reference_problems.build_brio_wu_problem() needs SNAPSHOT_TIME = 0.1
 RIEMANN_PROBLEM = reference_problems.build_ryu_jones_2a_problem()
 RIEMANN_SOLUTION_RESOLUTION = 2001
 FINITE_VOLUME_RESOLUTION = 512

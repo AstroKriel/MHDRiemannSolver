@@ -219,20 +219,10 @@ def _ensure_supported_fan(
     *,
     riemann_problem: RiemannProblem,
 ) -> None:
-    """Raise `NotImplementedError` for a zero normal field or coplanar transverse fields."""
+    """Raise `NotImplementedError` for a zero normal field."""
     if riemann_problem.magnetic_field_normal == 0.0:
         raise NotImplementedError(
             "`magnetic_field_normal` must be nonzero; a zero normal field is not yet supported.",
-        )
-    left_primitive_state = riemann_problem.left_primitive_state
-    right_primitive_state = riemann_problem.right_primitive_state
-    transverse_field_cross_product = (
-        left_primitive_state.magnetic_field_transverse_1 * right_primitive_state.magnetic_field_transverse_2 -
-        left_primitive_state.magnetic_field_transverse_2 * right_primitive_state.magnetic_field_transverse_1
-    )
-    if transverse_field_cross_product == 0.0:
-        raise NotImplementedError(
-            "left and right transverse fields must not be coplanar; coplanar problems are not yet supported.",
         )
 
 

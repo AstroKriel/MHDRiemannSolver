@@ -2,7 +2,7 @@
 
 An exact solver for the 1D ideal-MHD Riemann problem: given two constant states either side of an initial discontinuity, it root-finds the full 7-wave fan (a fast wave, a rotational discontinuity, and a slow wave on each side of a contact discontinuity) and returns each wave's propagation speed and the resolved state between it and its neighbour. Unlike the approximate Riemann solvers (HLLD, Roe, ...) used inside a CFD code's per-timestep flux update, this one is deliberately slow and exact: it's built for generating reference solutions to validate MHD codes against, not for use inside a simulation's main loop.
 
-This assumes the standard, non-degenerate 7-wave topology: a genuinely nonzero normal field, and initial states whose transverse fields aren't coplanar (coplanar problems, e.g. Brio-Wu, degenerate the rotational discontinuities and aren't reliably solved by this formulation). `RiemannProblem` raises `NotImplementedError` for either case. `solve_riemann_problem` raises `RuntimeError` when the root-find fails or converges to a fan whose waves overlap or whose shocks are not physical. Every solve targets a relative accuracy of `1e-10` (`mhd_state.SOLUTION_RELATIVE_TOLERANCE`), set by the rarefaction integration; solutions made only of discontinuities land closer to round-off. `demos/demo_accuracy.py` shows how far each wave misses its jump conditions, and how far the whole fan misses conservation, so you can check any solution the same way.
+This assumes the standard 7-wave topology with a nonzero normal field; `RiemannProblem` raises `NotImplementedError` for a zero one. Coplanar problems such as Brio-Wu solve to the regular solution, where a rotational discontinuity turns the transverse field by `pi`; finite-volume codes instead converge to a compound wave, since an exactly coplanar scheme cannot turn the field out of its plane (Torrilhon 2003). When the root-find from its default guess fails, `solve_riemann_problem` moves the right state over from the left one, solving a chain of intermediate problems, each seeding the next (numerical continuation). It raises `RuntimeError` when that also fails, or when the root-find converges to a fan whose waves overlap or whose shocks are not physical. Every solve targets a relative accuracy of `1e-10` (`mhd_state.SOLUTION_RELATIVE_TOLERANCE`), set by the rarefaction integration; solutions made only of discontinuities land closer to round-off. `demos/demo_accuracy.py` shows how far each wave misses its jump conditions, and how far the whole fan misses conservation, so you can check any solution the same way.
 
 Here is the exact solution to the Ryu & Jones (1995) "2a" shock tube, one of the standard non-coplanar test problems for ideal-MHD Riemann solvers, shown evolving over time. Each panel is one physical quantity; each ridge within a panel is a different time, from the initial discontinuity (bottom) to a fully developed 7-wave fan (top). Since the solution is self-similar, every ridge is a cheap re-sample of the same single solve, not a re-solved problem.
 
@@ -97,7 +97,6 @@ MHDRiemannSolver/  # project root
 │       ├── finite_volume_solution.py  # second-order HLL scheme that evolves the same problem on a grid
 │       └── reference_problems.py  # published test problems, ready to solve
 ├── dev/
-│   ├── probe_brio_wu_continuation.py  # solves Brio-Wu states by stepping the field towards reversal
 │   └── probe_robustness.py  # tallies which of 111 problems solve, and why the rest fail
 ├── demos/
 │   ├── demo_accuracy.py  # checks jump conditions and conservation for two solved problems
@@ -118,7 +117,9 @@ MHDRiemannSolver/  # project root
 
 ## References
 
+- Brio, M. & Wu, C. C. (1988), J. Comput. Phys. 75, 400: the coplanar shock tube in `reference_problems`.
 - Ryu, D. & Jones, T. W. (1995), ApJ 442, 228: the "2a" shock tube in `reference_problems`, used in the demo.
+- Torrilhon, M. (2003), J. Comput. Phys., doi:10.1016/S0021-9991(03)00347-4: why finite-volume schemes converge to a different solution than the regular one for coplanar problems.
 
 ## License
 
