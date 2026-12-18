@@ -8,17 +8,17 @@
 import math
 
 ## local
-from aegir import exact_solution, mhd_state
+from aegir import mhd_state, riemann_types
 
 ##
 ## === RYU & JONES (1995)
 ##
 
 
-def build_ryu_jones_2a_problem() -> exact_solution.RiemannProblem:
+def build_ryu_jones_2a_problem() -> riemann_types.RiemannProblem:
     """Return the shock tube of Ryu & Jones (1995), ApJ 442, 228, Figure 2a."""
     sqrt_four_pi = math.sqrt(4.0 * math.pi)
-    return exact_solution.RiemannProblem(
+    return riemann_types.RiemannProblem(
         left_primitive_state=mhd_state.PrimitiveState(
             density=1.08,
             velocity_normal=1.2,

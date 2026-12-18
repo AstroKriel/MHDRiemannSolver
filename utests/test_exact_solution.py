@@ -5,7 +5,6 @@
 ##
 
 ## stdlib
-import dataclasses
 import math
 import unittest
 from dataclasses import dataclass
@@ -18,6 +17,7 @@ from aegir import (
     exact_solution,
     mhd_state,
     reference_problems,
+    riemann_types,
 )
 
 ##
@@ -85,7 +85,7 @@ _TABLE_2A_REGIONS = _Table2ARegions(
 )
 
 _RYU_JONES_2A_PROBLEM = reference_problems.build_ryu_jones_2a_problem()
-_TWO_LEFT_RAREFACTIONS_PROBLEM = exact_solution.RiemannProblem(
+_TWO_LEFT_RAREFACTIONS_PROBLEM = riemann_types.RiemannProblem(
     left_primitive_state=mhd_state.PrimitiveState(
         density=1.0,
         velocity_normal=0.0,
@@ -172,13 +172,13 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
         """Ryu-Jones 2a has a shock for every fast and slow wave."""
         riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         expected_wave_types = {
-            "left_fast_wave": exact_solution.WaveTypes.Shock,
-            "left_rotation_discontinuity": exact_solution.WaveTypes.RotationalDiscontinuity,
-            "left_slow_wave": exact_solution.WaveTypes.Shock,
-            "contact": exact_solution.WaveTypes.Contact,
-            "right_slow_wave": exact_solution.WaveTypes.Shock,
-            "right_rotation_discontinuity": exact_solution.WaveTypes.RotationalDiscontinuity,
-            "right_fast_wave": exact_solution.WaveTypes.Shock,
+            "left_fast_wave": riemann_types.WaveTypes.Shock,
+            "left_rotation_discontinuity": riemann_types.WaveTypes.RotationalDiscontinuity,
+            "left_slow_wave": riemann_types.WaveTypes.Shock,
+            "contact": riemann_types.WaveTypes.Contact,
+            "right_slow_wave": riemann_types.WaveTypes.Shock,
+            "right_rotation_discontinuity": riemann_types.WaveTypes.RotationalDiscontinuity,
+            "right_fast_wave": riemann_types.WaveTypes.Shock,
         }
         for wave_name, wave in riemann_solution.list_named_waves():
             with self.subTest(wave_name=wave_name):
@@ -317,105 +317,6 @@ class TestSampleSnapshot_ReturnsCorrectRegion(unittest.TestCase):
             )
 
 
-class TestRiemannProblem_RejectsInvalidInputs(unittest.TestCase):
-
-    def test_gamma_at_most_one_raises(
-        self,
-    ) -> None:
-        with self.assertRaises(ValueError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                gamma=1.0,
-            )
-
-    def test_non_positive_density_raises(
-        self,
-    ) -> None:
-        left_primitive_state = dataclasses.replace(
-            _RYU_JONES_2A_PROBLEM.left_primitive_state,
-            density=0.0,
-        )
-        with self.assertRaises(ValueError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                left_primitive_state=left_primitive_state,
-            )
-
-    def test_non_positive_pressure_raises(
-        self,
-    ) -> None:
-        right_primitive_state = dataclasses.replace(
-            _RYU_JONES_2A_PROBLEM.right_primitive_state,
-            pressure=-1.0,
-        )
-        with self.assertRaises(ValueError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                right_primitive_state=right_primitive_state,
-            )
-
-    def test_non_finite_state_field_raises(
-        self,
-    ) -> None:
-        left_primitive_state = dataclasses.replace(
-            _RYU_JONES_2A_PROBLEM.left_primitive_state,
-            velocity_transverse_1=math.nan,
-        )
-        with self.assertRaises(ValueError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                left_primitive_state=left_primitive_state,
-            )
-
-    def test_non_finite_magnetic_field_normal_raises(
-        self,
-    ) -> None:
-        with self.assertRaises(ValueError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                magnetic_field_normal=math.inf,
-            )
-
-
-class TestRiemannProblem_RejectsUnsupportedFans(unittest.TestCase):
-
-    def test_zero_magnetic_field_normal_raises(
-        self,
-    ) -> None:
-        with self.assertRaises(NotImplementedError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                magnetic_field_normal=0.0,
-            )
-
-    def test_coplanar_brio_wu_shock_tube_raises(
-        self,
-    ) -> None:
-        with self.assertRaises(NotImplementedError):
-            exact_solution.RiemannProblem(
-                left_primitive_state=mhd_state.PrimitiveState(
-                    density=1.0,
-                    velocity_normal=0.0,
-                    velocity_transverse_1=0.0,
-                    velocity_transverse_2=0.0,
-                    magnetic_field_transverse_1=1.0,
-                    magnetic_field_transverse_2=0.0,
-                    pressure=1.0,
-                ),
-                right_primitive_state=mhd_state.PrimitiveState(
-                    density=0.125,
-                    velocity_normal=0.0,
-                    velocity_transverse_1=0.0,
-                    velocity_transverse_2=0.0,
-                    magnetic_field_transverse_1=-1.0,
-                    magnetic_field_transverse_2=0.0,
-                    pressure=0.1,
-                ),
-                magnetic_field_normal=0.75,
-                gamma=2.0,
-            )
-
-
 class TestSampleSnapshot_RejectsInvalidInputs(unittest.TestCase):
 
     def test_non_positive_time_raises(
@@ -441,19 +342,6 @@ class TestSampleSnapshot_RejectsInvalidInputs(unittest.TestCase):
             )
 
 
-class TestRiemannSolution_RejectsInvalidFans(unittest.TestCase):
-
-    def test_overtaking_waves_raise(
-        self,
-    ) -> None:
-        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
-        with self.assertRaises(ValueError):
-            dataclasses.replace(
-                riemann_solution,
-                left_fast_wave=riemann_solution.right_fast_wave,
-            )
-
-
 class TestSampleSnapshot_RarefactionFans(unittest.TestCase):
 
     def test_left_fast_fan_is_sampled_inside(
@@ -467,7 +355,7 @@ class TestSampleSnapshot_RarefactionFans(unittest.TestCase):
             riemann_problem=_TWO_LEFT_RAREFACTIONS_PROBLEM,
         )
         wave_propagation = riemann_solution.left_fast_wave.wave_propagation
-        self.assertEqual(wave_propagation.wave_type, exact_solution.WaveTypes.Rarefaction)
+        self.assertEqual(wave_propagation.wave_type, riemann_types.WaveTypes.Rarefaction)
         time = 0.2
         positions = time * numpy.linspace(
             wave_propagation.head_speed,

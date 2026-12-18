@@ -21,6 +21,7 @@ from aegir import (
     exact_solution,
     mhd_state,
     reference_problems,
+    riemann_types,
 )
 
 ##
@@ -71,7 +72,7 @@ COLORMAP_NAME = "viridis"
 
 def extract_profile_evolutions(
     *,
-    riemann_problem: exact_solution.RiemannProblem,
+    riemann_problem: riemann_types.RiemannProblem,
     snapshots_by_time: list[list[mhd_state.PrimitiveState]],
 ) -> list[ProfileEvolution]:
     """Return one `ProfileEvolution` per quantity, with its values at each snapshot in `snapshots_by_time`."""
@@ -169,7 +170,7 @@ def extract_profile_evolutions(
 
 def sample_profile_evolutions(
     *,
-    riemann_solution: exact_solution.RiemannSolution,
+    riemann_solution: riemann_types.RiemannSolution,
     positions: NDArray[Any],
     times: NDArray[Any],
 ) -> list[ProfileEvolution]:

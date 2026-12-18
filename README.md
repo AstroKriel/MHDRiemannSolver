@@ -34,7 +34,7 @@ uv run demos/demo_ryu_jones_2a.py
 
 ## Quick start
 
-`exact_solution.solve_riemann_problem` is the main entry point: give it a `RiemannProblem`, and it root-finds the resolved `RiemannSolution`. `exact_solution.sample_snapshot` then evaluates that solution at any `(position, time)`. `reference_problems` sets up published test problems for you, such as the Ryu & Jones (1995) "2a" shock tube:
+`exact_solution.solve_riemann_problem` is the main entry point: give it a `riemann_types.RiemannProblem`, and it root-finds the resolved `riemann_types.RiemannSolution`. `exact_solution.sample_snapshot` then evaluates that solution at any `(position, time)`. `reference_problems` sets up published test problems for you, such as the Ryu & Jones (1995) "2a" shock tube:
 
 ```python
 import numpy
@@ -55,7 +55,7 @@ snapshot = exact_solution.sample_snapshot(
 )
 ```
 
-To solve your own problem, build an `exact_solution.RiemannProblem` from a left and right `mhd_state.PrimitiveState`, the normal magnetic field, and the adiabatic index; `reference_problems.build_ryu_jones_2a_problem` is a worked example.
+To solve your own problem, build a `riemann_types.RiemannProblem` from a left and right `mhd_state.PrimitiveState`, the normal magnetic field, and the adiabatic index; `reference_problems.build_ryu_jones_2a_problem` is a worked example.
 
 ## Running the test suite
 
@@ -81,7 +81,8 @@ MHDRiemannSolver/  # project root
 │       │   ├── rarefaction.py  # fast/slow eigenvectors, the rarefaction curve, fan sampling
 │       │   └── rotational_discontinuity.py  # rotation of the transverse field across an Alfven wave
 │       ├── validate_inputs.py  # `ensure_*` checks for user inputs
-│       ├── exact_solution.py  # coupled 7-wave root-find; the main entry point
+│       ├── riemann_types.py  # the problem, the solved fan and its waves, and the checks they run when built
+│       ├── exact_solution.py  # coupled 7-wave root-find and snapshot sampling; the main entry point
 │       └── reference_problems.py  # published test problems, ready to solve
 ├── dev/
 │   ├── probe_brio_wu_continuation.py  # solves Brio-Wu states by stepping the field towards reversal

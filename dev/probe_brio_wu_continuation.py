@@ -16,6 +16,7 @@ import numpy
 from aegir import (
     exact_solution,
     mhd_state,
+    riemann_types,
 )
 
 ##
@@ -35,12 +36,12 @@ FINE_OFFSETS_FROM_REVERSAL = (0.1, 0.03, 0.01, 3e-3, 1e-3, 1e-4)
 def build_problem(
     *,
     field_angle: float,
-) -> exact_solution.RiemannProblem:
+) -> riemann_types.RiemannProblem:
     """
     Return the Brio-Wu states with the right transverse field turned `field_angle` from the left one;
     `field_angle = pi` is Brio-Wu itself, which is coplanar.
     """
-    return exact_solution.RiemannProblem(
+    return riemann_types.RiemannProblem(
         left_primitive_state=mhd_state.PrimitiveState(
             density=1.0,
             velocity_normal=0.0,
@@ -89,7 +90,7 @@ def compute_rotation_angle(
 
 def extract_riemann_params(
     *,
-    riemann_solution: exact_solution.RiemannSolution,
+    riemann_solution: riemann_types.RiemannSolution,
 ) -> exact_solution._RiemannParams:
     """
     Return the 5 root-find parameters that reproduce `riemann_solution`; each wave stores the state to its
@@ -113,9 +114,9 @@ def extract_riemann_params(
 
 def solve_from_seed(
     *,
-    riemann_problem: exact_solution.RiemannProblem,
+    riemann_problem: riemann_types.RiemannProblem,
     seed_riemann_params: exact_solution._RiemannParams | None,
-) -> exact_solution.RiemannSolution:
+) -> riemann_types.RiemannSolution:
     """
     Solve `riemann_problem` starting from `seed_riemann_params`; `solve_riemann_problem` takes no starting
     point, so the private `_build_initial_guess` is swapped out for the call.
@@ -125,7 +126,7 @@ def solve_from_seed(
 
         def build_seeded_guess(
             *,
-            riemann_problem: exact_solution.RiemannProblem,
+            riemann_problem: riemann_types.RiemannProblem,
         ) -> exact_solution._RiemannParams:
             del riemann_problem
             return seed_riemann_params

@@ -19,6 +19,7 @@ from aegir import (
     exact_solution,
     mhd_state,
     reference_problems,
+    riemann_types,
 )
 
 ##
@@ -51,7 +52,7 @@ class ProbeOutcomes(str, Enum):
 @dataclass(frozen=True)
 class ProbeCase:
     case_name: str
-    riemann_problem: exact_solution.RiemannProblem
+    riemann_problem: riemann_types.RiemannProblem
 
 
 @dataclass(frozen=True)
@@ -94,13 +95,13 @@ def build_primitive_state(
 def build_ryu_jones_2a_variants() -> list[ProbeCase]:
     """Return Ryu-Jones 2a as published, with its states swapped, and with its normal field negated."""
     ryu_jones_2a_problem = reference_problems.build_ryu_jones_2a_problem()
-    swapped_problem = exact_solution.RiemannProblem(
+    swapped_problem = riemann_types.RiemannProblem(
         left_primitive_state=ryu_jones_2a_problem.right_primitive_state,
         right_primitive_state=ryu_jones_2a_problem.left_primitive_state,
         magnetic_field_normal=ryu_jones_2a_problem.magnetic_field_normal,
         gamma=ryu_jones_2a_problem.gamma,
     )
-    negated_field_problem = exact_solution.RiemannProblem(
+    negated_field_problem = riemann_types.RiemannProblem(
         left_primitive_state=ryu_jones_2a_problem.left_primitive_state,
         right_primitive_state=ryu_jones_2a_problem.right_primitive_state,
         magnetic_field_normal=-ryu_jones_2a_problem.magnetic_field_normal,
@@ -129,7 +130,7 @@ def build_handpicked_cases() -> list[ProbeCase]:
         probe_cases.append(
             ProbeCase(
                 case_name=f"pressure_ratio_{pressure_ratio:g}",
-                riemann_problem=exact_solution.RiemannProblem(
+                riemann_problem=riemann_types.RiemannProblem(
                     left_primitive_state=build_primitive_state(
                         density=1.0,
                         velocity_normal=0.0,
@@ -154,7 +155,7 @@ def build_handpicked_cases() -> list[ProbeCase]:
             probe_cases.append(
                 ProbeCase(
                     case_name=f"{case_label}_{flow_speed:g}",
-                    riemann_problem=exact_solution.RiemannProblem(
+                    riemann_problem=riemann_types.RiemannProblem(
                         left_primitive_state=build_primitive_state(
                             density=1.0,
                             velocity_normal=left_velocity_normal,
@@ -177,7 +178,7 @@ def build_handpicked_cases() -> list[ProbeCase]:
     probe_cases.append(
         ProbeCase(
             case_name="two_left_rarefactions",
-            riemann_problem=exact_solution.RiemannProblem(
+            riemann_problem=riemann_types.RiemannProblem(
                 left_primitive_state=build_primitive_state(
                     density=1.0,
                     velocity_normal=0.0,
@@ -268,7 +269,7 @@ def build_random_cases() -> list[ProbeCase]:
         probe_cases.append(
             ProbeCase(
                 case_name=f"random_{case_index:03d}",
-                riemann_problem=exact_solution.RiemannProblem(
+                riemann_problem=riemann_types.RiemannProblem(
                     left_primitive_state=left_primitive_state,
                     right_primitive_state=right_primitive_state,
                     magnetic_field_normal=field_sign * field_magnitude,

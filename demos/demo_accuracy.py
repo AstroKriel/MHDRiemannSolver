@@ -13,6 +13,7 @@ from aegir import (
     mhd_state,
     rankine_hugoniot,
     reference_problems,
+    riemann_types,
 )
 
 ##
@@ -26,7 +27,7 @@ NUM_FAN_QUADRATURE_NODES = 64
 ## === PROBLEMS
 ##
 
-EXPANDING_FLOW_PROBLEM = exact_solution.RiemannProblem(
+EXPANDING_FLOW_PROBLEM = riemann_types.RiemannProblem(
     left_primitive_state=mhd_state.PrimitiveState(
         density=1.0,
         velocity_normal=-0.5,
@@ -56,7 +57,7 @@ EXPANDING_FLOW_PROBLEM = exact_solution.RiemannProblem(
 
 def compute_conserved_vector(
     *,
-    riemann_problem: exact_solution.RiemannProblem,
+    riemann_problem: riemann_types.RiemannProblem,
     primitive_state: mhd_state.PrimitiveState,
 ) -> mhd_state.ConservedVector:
     return mhd_state.compute_conserved_vector(
@@ -68,9 +69,9 @@ def compute_conserved_vector(
 
 def compute_fan_integral(
     *,
-    riemann_problem: exact_solution.RiemannProblem,
-    riemann_solution: exact_solution.RiemannSolution,
-    wave: exact_solution.Wave,
+    riemann_problem: riemann_types.RiemannProblem,
+    riemann_solution: riemann_types.RiemannSolution,
+    wave: riemann_types.Wave,
 ) -> mhd_state.ConservedVector:
     """Return the conserved variables integrated across the rarefaction fan `wave` by Gauss-Legendre."""
     head_position = wave.wave_propagation.head_speed * SAMPLE_TIME
@@ -95,8 +96,8 @@ def compute_fan_integral(
 
 def compute_conservation_residual(
     *,
-    riemann_problem: exact_solution.RiemannProblem,
-    riemann_solution: exact_solution.RiemannSolution,
+    riemann_problem: riemann_types.RiemannProblem,
+    riemann_solution: riemann_types.RiemannSolution,
 ) -> float:
     """
     Return how far the conserved variables integrated over a domain enclosing every wave miss the initial
@@ -139,7 +140,7 @@ def compute_conservation_residual(
     for _, wave in named_waves:
         head_position = wave.wave_propagation.head_speed * SAMPLE_TIME
         sampled_integral += region_conserved_vector * (head_position - region_start)
-        if wave.wave_propagation.wave_type == exact_solution.WaveTypes.Rarefaction:
+        if wave.wave_propagation.wave_type == riemann_types.WaveTypes.Rarefaction:
             sampled_integral += compute_fan_integral(
                 riemann_problem=riemann_problem,
                 riemann_solution=riemann_solution,
@@ -159,14 +160,14 @@ def compute_conservation_residual(
 def report_accuracy(
     *,
     problem_name: str,
-    riemann_problem: exact_solution.RiemannProblem,
+    riemann_problem: riemann_types.RiemannProblem,
 ) -> None:
     riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=riemann_problem)
     print(f"{problem_name}:")
     print("  jump-condition residual across each wave:")
     upstream_primitive_state = riemann_problem.left_primitive_state
     for wave_name, wave in riemann_solution.list_named_waves():
-        if wave.wave_propagation.wave_type == exact_solution.WaveTypes.Rarefaction:
+        if wave.wave_propagation.wave_type == riemann_types.WaveTypes.Rarefaction:
             print(f"    {wave_name}: rarefaction, checked by conservation below")
         else:
             jump_residual = rankine_hugoniot.compute_jump_residual(
