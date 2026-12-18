@@ -16,6 +16,7 @@ import numpy
 from aegir import (
     exact_solution,
     mhd_state,
+    rankine_hugoniot,
     reference_problems,
     riemann_types,
 )
@@ -108,10 +109,143 @@ _TWO_LEFT_RAREFACTIONS_PROBLEM = riemann_types.RiemannProblem(
     magnetic_field_normal=0.7,
     gamma=5.0 / 3.0,
 )
+_EXPANDING_FLOW_PROBLEM = riemann_types.RiemannProblem(
+    left_primitive_state=mhd_state.PrimitiveState(
+        density=1.0,
+        velocity_normal=-0.5,
+        velocity_transverse_1=0.0,
+        velocity_transverse_2=0.0,
+        magnetic_field_transverse_1=1.0,
+        magnetic_field_transverse_2=0.5,
+        pressure=1.0,
+    ),
+    right_primitive_state=mhd_state.PrimitiveState(
+        density=1.0,
+        velocity_normal=0.5,
+        velocity_transverse_1=0.0,
+        velocity_transverse_2=0.0,
+        magnetic_field_transverse_1=0.8,
+        magnetic_field_transverse_2=-0.3,
+        pressure=1.0,
+    ),
+    magnetic_field_normal=0.7,
+    gamma=5.0 / 3.0,
+)
+_RIEMANN_PROBLEMS_BY_NAME = {
+    "ryu_jones_2a": _RYU_JONES_2A_PROBLEM,
+    "brio_wu": _BRIO_WU_PROBLEM,
+    "expanding_flow": _EXPANDING_FLOW_PROBLEM,
+}
+_SAMPLE_TIME = 1.0
+_NUM_FAN_QUADRATURE_NODES = 64
 
 ##
 ## === HELPERS
 ##
+
+
+def _compute_conserved_vector(
+    *,
+    riemann_problem: riemann_types.RiemannProblem,
+    primitive_state: mhd_state.PrimitiveState,
+) -> mhd_state.ConservedVector:
+    return mhd_state.compute_conserved_vector(
+        primitive_state=primitive_state,
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        gamma=riemann_problem.gamma,
+    )
+
+
+def _compute_fan_integral(
+    *,
+    riemann_problem: riemann_types.RiemannProblem,
+    riemann_solution: riemann_types.RiemannSolution,
+    wave: riemann_types.Wave,
+) -> mhd_state.ConservedVector:
+    """Return the conserved variables integrated across the rarefaction fan `wave` by Gauss-Legendre."""
+    head_position = wave.wave_propagation.head_speed * _SAMPLE_TIME
+    tail_position = wave.wave_propagation.tail_speed * _SAMPLE_TIME
+    half_width = 0.5 * (tail_position - head_position)
+    legendre_nodes, legendre_weights = numpy.polynomial.legendre.leggauss(_NUM_FAN_QUADRATURE_NODES)
+    fan_primitive_states = exact_solution.sample_snapshot(
+        riemann_solution=riemann_solution,
+        positions=0.5 * (head_position + tail_position) + half_width * legendre_nodes,
+        time=_SAMPLE_TIME,
+    )
+    fan_conserved_vectors = numpy.array(
+        [
+            _compute_conserved_vector(
+                riemann_problem=riemann_problem,
+                primitive_state=primitive_state,
+            ) for primitive_state in fan_primitive_states
+        ],
+    )
+    fan_integral = half_width * legendre_weights @ fan_conserved_vectors
+    return fan_integral
+
+
+def _compute_conservation_residual(
+    *,
+    riemann_problem: riemann_types.RiemannProblem,
+    riemann_solution: riemann_types.RiemannSolution,
+) -> float:
+    """
+    Return how far the conserved variables integrated over a domain enclosing every wave miss the initial
+    totals plus the boundary fluxes over `_SAMPLE_TIME`, relative to the largest conserved total. This covers
+    rarefaction fans, which have no jump conditions to check.
+    """
+    named_waves = riemann_solution.list_named_waves()
+    max_wave_speed = max(
+        max(
+            abs(wave.wave_propagation.head_speed),
+            abs(wave.wave_propagation.tail_speed),
+        ) for _, wave in named_waves
+    )
+    domain_edge = (max_wave_speed + 1.0) * _SAMPLE_TIME
+    left_conserved_vector = _compute_conserved_vector(
+        riemann_problem=riemann_problem,
+        primitive_state=riemann_problem.left_primitive_state,
+    )
+    right_conserved_vector = _compute_conserved_vector(
+        riemann_problem=riemann_problem,
+        primitive_state=riemann_problem.right_primitive_state,
+    )
+    left_flux = mhd_state.compute_flux(
+        primitive_state=riemann_problem.left_primitive_state,
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        gamma=riemann_problem.gamma,
+    )
+    right_flux = mhd_state.compute_flux(
+        primitive_state=riemann_problem.right_primitive_state,
+        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+        gamma=riemann_problem.gamma,
+    )
+    expected_integral = (
+        domain_edge * (left_conserved_vector + right_conserved_vector) + _SAMPLE_TIME *
+        (left_flux - right_flux)
+    )
+    sampled_integral = numpy.zeros_like(expected_integral)
+    region_start = -domain_edge
+    region_conserved_vector = left_conserved_vector
+    for _, wave in named_waves:
+        head_position = wave.wave_propagation.head_speed * _SAMPLE_TIME
+        sampled_integral += region_conserved_vector * (head_position - region_start)
+        if wave.wave_propagation.wave_type == riemann_types.WaveTypes.Rarefaction:
+            sampled_integral += _compute_fan_integral(
+                riemann_problem=riemann_problem,
+                riemann_solution=riemann_solution,
+                wave=wave,
+            )
+        region_start = wave.wave_propagation.tail_speed * _SAMPLE_TIME
+        region_conserved_vector = _compute_conserved_vector(
+            riemann_problem=riemann_problem,
+            primitive_state=wave.primitive_state,
+        )
+    sampled_integral += region_conserved_vector * (domain_edge - region_start)
+    conservation_residual = float(
+        numpy.max(numpy.abs(sampled_integral - expected_integral)) / numpy.max(numpy.abs(expected_integral)),
+    )
+    return conservation_residual
 
 
 def _compute_mass_conserving_speed(
@@ -332,6 +466,53 @@ class TestSolveRiemannProblem_BrioWu(unittest.TestCase):
                     wave.primitive_state.magnetic_field_transverse_2,
                     0.0,
                     places=9,
+                )
+
+
+class TestSolveRiemannProblem_MeetsAccuracyTarget(unittest.TestCase):
+
+    def test_discontinuities_meet_their_jump_conditions(
+        self,
+    ) -> None:
+        for problem_name, riemann_problem in _RIEMANN_PROBLEMS_BY_NAME.items():
+            riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=riemann_problem)
+            upstream_primitive_state = riemann_problem.left_primitive_state
+            for wave_name, wave in riemann_solution.list_named_waves():
+                wave_is_discontinuity = (
+                    wave.wave_propagation.wave_type != riemann_types.WaveTypes.Rarefaction
+                )
+                if wave_is_discontinuity:
+                    jump_residual = rankine_hugoniot.compute_jump_residual(
+                        upstream_primitive_state=upstream_primitive_state,
+                        downstream_primitive_state=wave.primitive_state,
+                        magnetic_field_normal=riemann_problem.magnetic_field_normal,
+                        gamma=riemann_problem.gamma,
+                        shock_speed=wave.wave_propagation.head_speed,
+                    )
+                    with self.subTest(
+                            problem_name=problem_name,
+                            wave_name=wave_name,
+                    ):
+                        self.assertLess(
+                            numpy.max(numpy.abs(jump_residual)),
+                            mhd_state.SOLUTION_RELATIVE_TOLERANCE,
+                        )
+                upstream_primitive_state = wave.primitive_state
+
+    def test_whole_fan_conserves_every_quantity(
+        self,
+    ) -> None:
+        """Covers rarefaction fans, which have no jump conditions to check."""
+        for problem_name, riemann_problem in _RIEMANN_PROBLEMS_BY_NAME.items():
+            riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=riemann_problem)
+            conservation_residual = _compute_conservation_residual(
+                riemann_problem=riemann_problem,
+                riemann_solution=riemann_solution,
+            )
+            with self.subTest(problem_name=problem_name):
+                self.assertLess(
+                    conservation_residual,
+                    mhd_state.SOLUTION_RELATIVE_TOLERANCE,
                 )
 
 
