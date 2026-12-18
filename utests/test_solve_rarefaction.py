@@ -58,6 +58,17 @@ _FAST_FLOOR_UPSTREAM_PRIMITIVE_STATE = mhd_state.PrimitiveState(
     pressure=1.0,
 )
 _FAST_FLOOR_MAGNETIC_FIELD_NORMAL = 1.0
+_FAN_UPSTREAM_PRIMITIVE_STATE = mhd_state.PrimitiveState(
+    density=1.0,
+    velocity_normal=0.0,
+    velocity_transverse_1=0.0,
+    velocity_transverse_2=0.0,
+    magnetic_field_transverse_1=1.0,
+    magnetic_field_transverse_2=0.5,
+    pressure=1.0,
+)
+_FAN_MAGNETIC_FIELD_NORMAL = 0.7
+_FAN_PRESSURE_DOWNSTREAM = 0.75
 _JACOBIAN_STEP = 1e-6
 
 ##
@@ -371,6 +382,90 @@ class TestSolveRarefaction_FastPressureFloor(unittest.TestCase):
                 pressure_downstream=0.1,
                 wave_family=mhd_state.WaveFamilies.Fast,
                 wave_speed_sign=-1.0,
+            )
+
+
+class TestSampleRarefaction_SelfSimilarity(unittest.TestCase):
+
+    def _compute_fast_characteristic_speed(
+        self,
+        *,
+        primitive_state: mhd_state.PrimitiveState,
+    ) -> float:
+        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
+            primitive_state=primitive_state,
+            magnetic_field_normal=_FAN_MAGNETIC_FIELD_NORMAL,
+            gamma=_GAMMA,
+        )
+        return primitive_state.velocity_normal - magnetosonic_speeds.c_fast
+
+    def _sample_fast_fan(
+        self,
+        *,
+        self_similar_speeds: numpy.ndarray,
+    ) -> list[mhd_state.PrimitiveState]:
+        return solve_rarefaction.sample_rarefaction(
+            upstream_primitive_state=_FAN_UPSTREAM_PRIMITIVE_STATE,
+            magnetic_field_normal=_FAN_MAGNETIC_FIELD_NORMAL,
+            gamma=_GAMMA,
+            pressure_downstream=_FAN_PRESSURE_DOWNSTREAM,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            wave_speed_sign=-1.0,
+            self_similar_speeds=self_similar_speeds,
+        )
+
+    def _solve_fast_fan_downstream(
+        self,
+    ) -> mhd_state.PrimitiveState:
+        return solve_rarefaction.solve_rarefaction(
+            upstream_primitive_state=_FAN_UPSTREAM_PRIMITIVE_STATE,
+            magnetic_field_normal=_FAN_MAGNETIC_FIELD_NORMAL,
+            gamma=_GAMMA,
+            pressure_downstream=_FAN_PRESSURE_DOWNSTREAM,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            wave_speed_sign=-1.0,
+        )
+
+    def test_fan_edges_return_upstream_and_downstream_states(
+        self,
+    ) -> None:
+        downstream_primitive_state = self._solve_fast_fan_downstream()
+        head_speed = self._compute_fast_characteristic_speed(primitive_state=_FAN_UPSTREAM_PRIMITIVE_STATE)
+        tail_speed = self._compute_fast_characteristic_speed(primitive_state=downstream_primitive_state)
+        head_primitive_state, tail_primitive_state = self._sample_fast_fan(
+            self_similar_speeds=numpy.array([head_speed, tail_speed]),
+        )
+        for expected_primitive_state, sampled_primitive_state in (
+            (_FAN_UPSTREAM_PRIMITIVE_STATE, head_primitive_state),
+            (downstream_primitive_state, tail_primitive_state),
+        ):
+            self.assertAlmostEqual(
+                sampled_primitive_state.pressure,
+                expected_primitive_state.pressure,
+                places=10,
+            )
+            self.assertAlmostEqual(
+                sampled_primitive_state.velocity_normal,
+                expected_primitive_state.velocity_normal,
+                places=10,
+            )
+
+    def test_interior_state_moves_at_its_own_characteristic_speed(
+        self,
+    ) -> None:
+        """Inside a fan, the state at `x / t` is the one whose characteristic speed is `x / t`."""
+        downstream_primitive_state = self._solve_fast_fan_downstream()
+        self_similar_speeds = numpy.linspace(
+            self._compute_fast_characteristic_speed(primitive_state=_FAN_UPSTREAM_PRIMITIVE_STATE),
+            self._compute_fast_characteristic_speed(primitive_state=downstream_primitive_state),
+            7,
+        )
+        sampled_primitive_states = self._sample_fast_fan(self_similar_speeds=self_similar_speeds)
+        for self_similar_speed, sampled_primitive_state in zip(self_similar_speeds, sampled_primitive_states):
+            self.assertAlmostEqual(
+                self._compute_fast_characteristic_speed(primitive_state=sampled_primitive_state),
+                float(self_similar_speed),
+                places=9,
             )
 
 

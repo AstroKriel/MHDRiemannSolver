@@ -107,6 +107,18 @@ class _SolvedFan:
 
 
 @dataclass(frozen=True)
+class _MagnetosonicWave:
+    """One fast or slow wave of a `RiemannSolution`, with the states either side of it."""
+
+    wave_name: str
+    wave: Wave
+    wave_family: mhd_state.WaveFamilies
+    wave_speed_sign: float
+    upstream_primitive_state: mhd_state.PrimitiveState
+    downstream_primitive_state: mhd_state.PrimitiveState
+
+
+@dataclass(frozen=True)
 class RiemannProblem:
     """
     The constant states either side of the initial discontinuity, with the
@@ -293,35 +305,66 @@ def _ensure_ordered_waves(
             )
 
 
-def _ensure_shock_is_physical(
+def _build_magnetosonic_wave(
     *,
-    riemann_problem: RiemannProblem,
-    left_primitive_state: mhd_state.PrimitiveState,
+    wave_name: str,
     wave: Wave,
+    left_primitive_state: mhd_state.PrimitiveState,
     wave_family: mhd_state.WaveFamilies,
     wave_speed_sign: float,
-    param_name: str,
-) -> None:
-    """Raise `ValueError` if `wave` is a shock that is not a physical `wave_family` shock."""
-    if wave.wave_propagation.wave_type != WaveTypes.Shock:
-        return
+) -> _MagnetosonicWave:
+    """Pair `wave` with the state it moves into and the state it leaves behind."""
     if wave_speed_sign < 0.0:
         upstream_primitive_state = left_primitive_state
         downstream_primitive_state = wave.primitive_state
     else:
         upstream_primitive_state = wave.primitive_state
         downstream_primitive_state = left_primitive_state
-    solve_shock.ensure_shock_is_physical(
-        upstream_primitive_state=upstream_primitive_state,
-        shock_solution=solve_shock.ShockSolution(
-            downstream_primitive_state=downstream_primitive_state,
-            shock_speed=wave.wave_propagation.head_speed,
-        ),
-        magnetic_field_normal=riemann_problem.magnetic_field_normal,
-        gamma=riemann_problem.gamma,
+    return _MagnetosonicWave(
+        wave_name=wave_name,
+        wave=wave,
         wave_family=wave_family,
-        param_name=param_name,
+        wave_speed_sign=wave_speed_sign,
+        upstream_primitive_state=upstream_primitive_state,
+        downstream_primitive_state=downstream_primitive_state,
     )
+
+
+def _list_magnetosonic_waves(
+    *,
+    riemann_solution: RiemannSolution,
+) -> list[_MagnetosonicWave]:
+    """Return the 4 fast and slow waves of `riemann_solution`, left to right."""
+    return [
+        _build_magnetosonic_wave(
+            wave_name="left_fast_wave",
+            wave=riemann_solution.left_fast_wave,
+            left_primitive_state=riemann_solution.riemann_problem.left_primitive_state,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            wave_speed_sign=-1.0,
+        ),
+        _build_magnetosonic_wave(
+            wave_name="left_slow_wave",
+            wave=riemann_solution.left_slow_wave,
+            left_primitive_state=riemann_solution.left_rotation_discontinuity.primitive_state,
+            wave_family=mhd_state.WaveFamilies.Slow,
+            wave_speed_sign=-1.0,
+        ),
+        _build_magnetosonic_wave(
+            wave_name="right_slow_wave",
+            wave=riemann_solution.right_slow_wave,
+            left_primitive_state=riemann_solution.contact.primitive_state,
+            wave_family=mhd_state.WaveFamilies.Slow,
+            wave_speed_sign=1.0,
+        ),
+        _build_magnetosonic_wave(
+            wave_name="right_fast_wave",
+            wave=riemann_solution.right_fast_wave,
+            left_primitive_state=riemann_solution.right_rotation_discontinuity.primitive_state,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            wave_speed_sign=1.0,
+        ),
+    ]
 
 
 def _ensure_shocks_are_physical(
@@ -329,38 +372,20 @@ def _ensure_shocks_are_physical(
     riemann_solution: RiemannSolution,
 ) -> None:
     """Raise `ValueError` if a fast or slow shock of `riemann_solution` is not physical."""
-    _ensure_shock_is_physical(
-        riemann_problem=riemann_solution.riemann_problem,
-        left_primitive_state=riemann_solution.riemann_problem.left_primitive_state,
-        wave=riemann_solution.left_fast_wave,
-        wave_family=mhd_state.WaveFamilies.Fast,
-        wave_speed_sign=-1.0,
-        param_name="left_fast_wave",
-    )
-    _ensure_shock_is_physical(
-        riemann_problem=riemann_solution.riemann_problem,
-        left_primitive_state=riemann_solution.left_rotation_discontinuity.primitive_state,
-        wave=riemann_solution.left_slow_wave,
-        wave_family=mhd_state.WaveFamilies.Slow,
-        wave_speed_sign=-1.0,
-        param_name="left_slow_wave",
-    )
-    _ensure_shock_is_physical(
-        riemann_problem=riemann_solution.riemann_problem,
-        left_primitive_state=riemann_solution.contact.primitive_state,
-        wave=riemann_solution.right_slow_wave,
-        wave_family=mhd_state.WaveFamilies.Slow,
-        wave_speed_sign=1.0,
-        param_name="right_slow_wave",
-    )
-    _ensure_shock_is_physical(
-        riemann_problem=riemann_solution.riemann_problem,
-        left_primitive_state=riemann_solution.right_rotation_discontinuity.primitive_state,
-        wave=riemann_solution.right_fast_wave,
-        wave_family=mhd_state.WaveFamilies.Fast,
-        wave_speed_sign=1.0,
-        param_name="right_fast_wave",
-    )
+    for magnetosonic_wave in _list_magnetosonic_waves(riemann_solution=riemann_solution):
+        wave_propagation = magnetosonic_wave.wave.wave_propagation
+        if wave_propagation.wave_type == WaveTypes.Shock:
+            solve_shock.ensure_shock_is_physical(
+                upstream_primitive_state=magnetosonic_wave.upstream_primitive_state,
+                shock_solution=solve_shock.ShockSolution(
+                    downstream_primitive_state=magnetosonic_wave.downstream_primitive_state,
+                    shock_speed=wave_propagation.head_speed,
+                ),
+                magnetic_field_normal=riemann_solution.riemann_problem.magnetic_field_normal,
+                gamma=riemann_solution.riemann_problem.gamma,
+                wave_family=magnetosonic_wave.wave_family,
+                param_name=magnetosonic_wave.wave_name,
+            )
 
 
 ##
@@ -709,6 +734,41 @@ def solve_riemann_problem(
 ##
 
 
+def _sample_rarefaction_fans(
+    *,
+    riemann_solution: RiemannSolution,
+    self_similar_speeds: NDArray[Any],
+) -> dict[int, mhd_state.PrimitiveState]:
+    """
+    Return the state at each index of `self_similar_speeds` that falls inside a rarefaction fan, integrating
+    each fan once.
+    """
+    fan_primitive_states: dict[int, mhd_state.PrimitiveState] = {}
+    for magnetosonic_wave in _list_magnetosonic_waves(riemann_solution=riemann_solution):
+        wave_propagation = magnetosonic_wave.wave.wave_propagation
+        fan_indices = numpy.flatnonzero(
+            (self_similar_speeds >= wave_propagation.head_speed) &
+            (self_similar_speeds < wave_propagation.tail_speed),
+        )
+        if (wave_propagation.wave_type == WaveTypes.Rarefaction) and (fan_indices.size > 0):
+            sampled_primitive_states = solve_rarefaction.sample_rarefaction(
+                upstream_primitive_state=magnetosonic_wave.upstream_primitive_state,
+                magnetic_field_normal=riemann_solution.riemann_problem.magnetic_field_normal,
+                gamma=riemann_solution.riemann_problem.gamma,
+                pressure_downstream=magnetosonic_wave.downstream_primitive_state.pressure,
+                wave_family=magnetosonic_wave.wave_family,
+                wave_speed_sign=magnetosonic_wave.wave_speed_sign,
+                self_similar_speeds=self_similar_speeds[fan_indices],
+            )
+            fan_primitive_states.update(
+                zip(
+                    fan_indices.tolist(),
+                    sampled_primitive_states,
+                ),
+            )
+    return fan_primitive_states
+
+
 def sample_snapshot(
     *,
     riemann_solution: RiemannSolution,
@@ -719,9 +779,6 @@ def sample_snapshot(
     """
     Sample `riemann_solution` at each position in `positions` at `time`, with
     the initial discontinuity at `discontinuity_position`.
-
-    Raises `NotImplementedError` if any sample falls strictly inside a
-    rarefaction fan: fan-interior samples are not yet interpolated.
     """
     validate_inputs.ensure_all_finite(
         values=positions,
@@ -736,22 +793,23 @@ def sample_snapshot(
         param=discontinuity_position,
         param_name="discontinuity_position",
     )
+    self_similar_speeds = (positions - discontinuity_position) / time
+    fan_primitive_states = _sample_rarefaction_fans(
+        riemann_solution=riemann_solution,
+        self_similar_speeds=self_similar_speeds,
+    )
     waves = [wave for _, wave in _list_named_waves(riemann_solution=riemann_solution)]
     snapshot: list[mhd_state.PrimitiveState] = []
-    for position in positions:
-        self_similar_speed = (position - discontinuity_position) / time
-        primitive_state = riemann_solution.riemann_problem.left_primitive_state
-        for wave in waves:
-            if self_similar_speed < wave.wave_propagation.head_speed:
-                break
-            if (wave.wave_propagation.wave_type == WaveTypes.Rarefaction
-                    and self_similar_speed < wave.wave_propagation.tail_speed):
-                raise NotImplementedError(
-                    f"position {position} at time {time} falls inside a rarefaction fan; "
-                    "fan-interior sampling is not yet supported.",
-                )
-            primitive_state = wave.primitive_state
-        snapshot.append(primitive_state)
+    for position_index, self_similar_speed in enumerate(self_similar_speeds):
+        if position_index in fan_primitive_states:
+            snapshot.append(fan_primitive_states[position_index])
+        else:
+            primitive_state = riemann_solution.riemann_problem.left_primitive_state
+            for wave in waves:
+                if self_similar_speed < wave.wave_propagation.head_speed:
+                    break
+                primitive_state = wave.primitive_state
+            snapshot.append(primitive_state)
     return snapshot
 
 

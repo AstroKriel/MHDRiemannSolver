@@ -85,6 +85,28 @@ _TABLE_2A_REGIONS = _Table2ARegions(
 )
 
 _RYU_JONES_2A_PROBLEM = reference_problems.build_ryu_jones_2a_problem()
+_TWO_LEFT_RAREFACTIONS_PROBLEM = exact_solution.RiemannProblem(
+    left_primitive_state=mhd_state.PrimitiveState(
+        density=1.0,
+        velocity_normal=0.0,
+        velocity_transverse_1=0.0,
+        velocity_transverse_2=0.0,
+        magnetic_field_transverse_1=1.0,
+        magnetic_field_transverse_2=0.5,
+        pressure=1.0,
+    ),
+    right_primitive_state=mhd_state.PrimitiveState(
+        density=0.5,
+        velocity_normal=0.0,
+        velocity_transverse_1=0.0,
+        velocity_transverse_2=0.0,
+        magnetic_field_transverse_1=0.8,
+        magnetic_field_transverse_2=-0.3,
+        pressure=0.4,
+    ),
+    magnetic_field_normal=0.7,
+    gamma=5.0 / 3.0,
+)
 
 ##
 ## === HELPERS
@@ -412,6 +434,47 @@ class TestRiemannSolution_RejectsInvalidFans(unittest.TestCase):
                 riemann_solution,
                 left_fast_wave=riemann_solution.right_fast_wave,
             )
+
+
+class TestSampleSnapshot_RarefactionFans(unittest.TestCase):
+
+    def test_left_fast_fan_is_sampled_inside(
+        self,
+    ) -> None:
+        """
+        Every position inside the left fast fan returns a state moving at its own characteristic speed, and
+        the pressure falls across the fan from the left state toward the fan's downstream state.
+        """
+        riemann_solution = exact_solution.solve_riemann_problem(
+            riemann_problem=_TWO_LEFT_RAREFACTIONS_PROBLEM,
+        )
+        wave_propagation = riemann_solution.left_fast_wave.wave_propagation
+        self.assertEqual(wave_propagation.wave_type, exact_solution.WaveTypes.Rarefaction)
+        time = 0.2
+        positions = time * numpy.linspace(
+            wave_propagation.head_speed,
+            wave_propagation.tail_speed,
+            9,
+        )[:-1]
+        snapshot = exact_solution.sample_snapshot(
+            riemann_solution=riemann_solution,
+            positions=positions,
+            time=time,
+        )
+        for position, primitive_state in zip(positions, snapshot):
+            magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
+                primitive_state=primitive_state,
+                magnetic_field_normal=_TWO_LEFT_RAREFACTIONS_PROBLEM.magnetic_field_normal,
+                gamma=_TWO_LEFT_RAREFACTIONS_PROBLEM.gamma,
+            )
+            self.assertAlmostEqual(
+                primitive_state.velocity_normal - magnetosonic_speeds.c_fast,
+                float(position) / time,
+                places=9,
+            )
+        pressures = [primitive_state.pressure for primitive_state in snapshot]
+        self.assertEqual(pressures, sorted(pressures, reverse=True))
+        self.assertGreater(pressures[-1], riemann_solution.left_fast_wave.primitive_state.pressure)
 
 
 ##
