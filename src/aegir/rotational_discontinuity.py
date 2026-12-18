@@ -51,8 +51,12 @@ def apply_rotation(
         magnetic_field_transverse_2=upstream_primitive_state.magnetic_field_transverse_2,
         angle=angle,
     )
-    delta_magnetic_field_transverse_1 = new_magnetic_field_transverse_1 - upstream_primitive_state.magnetic_field_transverse_1
-    delta_magnetic_field_transverse_2 = new_magnetic_field_transverse_2 - upstream_primitive_state.magnetic_field_transverse_2
+    delta_magnetic_field_transverse_1 = (
+        new_magnetic_field_transverse_1 - upstream_primitive_state.magnetic_field_transverse_1
+    )
+    delta_magnetic_field_transverse_2 = (
+        new_magnetic_field_transverse_2 - upstream_primitive_state.magnetic_field_transverse_2
+    )
     inverse_sqrt_density = 1.0 / numpy.sqrt(upstream_primitive_state.density)
     velocity_transverse_1_downstream = (
         upstream_primitive_state.velocity_transverse_1 +

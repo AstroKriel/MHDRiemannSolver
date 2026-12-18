@@ -259,7 +259,10 @@ def compute_flux(
         gamma=gamma,
     )
     mass_flux = primitive_state.density * primitive_state.velocity_normal
-    momentum_0_flux = primitive_state.density * primitive_state.velocity_normal**2 + total_pressure - magnetic_field_normal**2
+    momentum_0_flux = (
+        primitive_state.density * primitive_state.velocity_normal**2 + total_pressure -
+        magnetic_field_normal**2
+    )
     momentum_1_flux = (
         primitive_state.density * primitive_state.velocity_normal * primitive_state.velocity_transverse_1 -
         magnetic_field_normal * primitive_state.magnetic_field_transverse_1

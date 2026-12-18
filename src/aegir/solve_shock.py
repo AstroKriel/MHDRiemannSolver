@@ -155,8 +155,12 @@ def _build_shock_solution(
         (1.0 - 1.0 / compression_ratio) +
         0.5 * upstream_primitive_state.magnetic_field_transverse_magnitude**2 * (1.0 - field_ratio**2)
     )
-    magnetic_field_transverse_1_downstream = upstream_primitive_state.magnetic_field_transverse_1 * field_ratio
-    magnetic_field_transverse_2_downstream = upstream_primitive_state.magnetic_field_transverse_2 * field_ratio
+    magnetic_field_transverse_1_downstream = (
+        upstream_primitive_state.magnetic_field_transverse_1 * field_ratio
+    )
+    magnetic_field_transverse_2_downstream = (
+        upstream_primitive_state.magnetic_field_transverse_2 * field_ratio
+    )
     velocity_transverse_1_downstream = (
         upstream_primitive_state.velocity_transverse_1 + magnetic_field_normal *
         (magnetic_field_transverse_1_downstream - upstream_primitive_state.magnetic_field_transverse_1) /
