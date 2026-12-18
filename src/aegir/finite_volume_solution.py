@@ -21,7 +21,6 @@ from aegir import mhd_state, riemann_types, validate_inputs
 ##
 
 _COURANT_NUMBER: float = 0.5
-_NUM_FIELDS: int = 7
 _SPACING_RELATIVE_TOLERANCE: float = 1e-9
 
 ##
@@ -492,10 +491,12 @@ def _advance_stage(
     Fill `advanced_cells` with `base_weight * base + (1 - base_weight) * (source + time_step * rate(source))`,
     one Runge-Kutta stage.
     """
-    for parallel_index in numba.prange(source_cells.shape[0]):
+    num_cells = source_cells.shape[0]
+    num_fields = source_cells.shape[1]
+    for parallel_index in numba.prange(num_cells):
         cell_index = numpy.int64(parallel_index)
         cell_rate = _compute_cell_rate(source_cells, cell_index, cell_width, magnetic_field_normal, gamma)
-        for field_index in range(_NUM_FIELDS):
+        for field_index in range(num_fields):
             stepped_value = source_cells[cell_index, field_index] + time_step * cell_rate[field_index]
             advanced_value = (
                 base_weight * base_cells[cell_index, field_index] + (1.0 - base_weight) * stepped_value
