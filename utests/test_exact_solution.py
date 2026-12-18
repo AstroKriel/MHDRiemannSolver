@@ -166,6 +166,24 @@ class TestSolveRiemannProblem_RyuJones2a(unittest.TestCase):
             places=3,
         )
 
+    def test_each_wave_reports_its_type(
+        self,
+    ) -> None:
+        """Ryu-Jones 2a has a shock for every fast and slow wave."""
+        riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
+        expected_wave_types = {
+            "left_fast_wave": exact_solution.WaveTypes.Shock,
+            "left_rotation_discontinuity": exact_solution.WaveTypes.RotationalDiscontinuity,
+            "left_slow_wave": exact_solution.WaveTypes.Shock,
+            "contact": exact_solution.WaveTypes.Contact,
+            "right_slow_wave": exact_solution.WaveTypes.Shock,
+            "right_rotation_discontinuity": exact_solution.WaveTypes.RotationalDiscontinuity,
+            "right_fast_wave": exact_solution.WaveTypes.Shock,
+        }
+        for wave_name, wave in riemann_solution.list_named_waves():
+            with self.subTest(wave_name=wave_name):
+                self.assertEqual(wave.wave_propagation.wave_type, expected_wave_types[wave_name])
+
     def test_rotational_discontinuities_preserve_density(
         self,
     ) -> None:

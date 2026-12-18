@@ -48,6 +48,8 @@ _ParamsVector: TypeAlias = NDArray[Any]
 class WaveTypes(str, Enum):
     Shock = "shock"
     Rarefaction = "rarefaction"
+    RotationalDiscontinuity = "rotational_discontinuity"
+    Contact = "contact"
 
 
 @dataclass(frozen=True)
@@ -58,12 +60,13 @@ class WavePropagation:
     Fields
     ---
     - `wave_type`:
-        `WaveTypes.Shock` for a shock, rotational discontinuity, or contact (all
-        sharp, `head_speed == tail_speed`); `WaveTypes.Rarefaction` for a
-        rarefaction fan, spanning `[head_speed, tail_speed]`.
+        What the wave is. A fast or slow wave is a `Shock` or a `Rarefaction`; the
+        Alfven waves are each a `RotationalDiscontinuity`, and the middle wave is the
+        `Contact`. Only a `Rarefaction` spans `[head_speed, tail_speed]`; the rest are
+        sharp, with `head_speed == tail_speed`.
 
     - `head_speed`, `tail_speed`:
-        Propagation speed(s) of the wave; equal for `WaveTypes.Shock`.
+        Propagation speed(s) of the wave; equal unless it is a `Rarefaction`.
     """
 
     wave_type: WaveTypes
@@ -478,7 +481,7 @@ def _solve_rotation_discontinuity(
     )
     return _SolvedWave(
         wave_propagation=WavePropagation(
-            wave_type=WaveTypes.Shock,
+            wave_type=WaveTypes.RotationalDiscontinuity,
             head_speed=speed,
             tail_speed=speed,
         ),
@@ -655,7 +658,7 @@ def _build_riemann_solution(
         ),
         contact=Wave(
             wave_propagation=WavePropagation(
-                wave_type=WaveTypes.Shock,
+                wave_type=WaveTypes.Contact,
                 head_speed=contact_speed,
                 tail_speed=contact_speed,
             ),
