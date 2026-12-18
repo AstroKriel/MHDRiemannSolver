@@ -20,7 +20,7 @@ cd MHDRiemannSolver
 uv sync
 ```
 
-To also install the plotting dependencies needed to run the demo, use:
+To also install the plotting dependencies needed to run the demos (matplotlib and [jormi](https://github.com/AstroKriel/PythonHelpers), installed from git), use:
 
 ```bash
 uv sync --group demo
@@ -31,6 +31,17 @@ Run the demo with:
 ```bash
 uv run demos/demo_ryu_jones_2a.py
 ```
+
+`finite_volume_solution` evolves the same problem with a second-order finite-volume scheme, compiled with numba, so you can see how a simulation approaches the Riemann solution. numba is an optional extra; install it with `pip install aegir[finite-volume]`, or `uv sync --extra finite-volume` in a clone. The development environment already includes it. The demo plots every quantity of the Riemann solution against the finite-volume one; edit its setup section to try another problem, grid or time:
+
+```bash
+uv sync --group demo --extra finite-volume
+uv run demos/demo_riemann_vs_finite_volume.py
+```
+
+<div align="center">
+  <img src="https://raw.githubusercontent.com/AstroKriel/MHDRiemannSolver/refs/heads/main/gallery/riemann_vs_finite_volume.png" width="70%" />
+</div>
 
 ## Quick start
 
@@ -83,14 +94,17 @@ MHDRiemannSolver/  # project root
 │       ├── validate_inputs.py  # `ensure_*` checks for user inputs
 │       ├── riemann_types.py  # the problem, the solved fan and its waves, and the checks they run when built
 │       ├── exact_solution.py  # coupled 7-wave root-find and snapshot sampling; the main entry point
+│       ├── finite_volume_solution.py  # second-order HLL scheme that evolves the same problem on a grid
 │       └── reference_problems.py  # published test problems, ready to solve
 ├── dev/
 │   ├── probe_brio_wu_continuation.py  # solves Brio-Wu states by stepping the field towards reversal
 │   └── probe_robustness.py  # tallies which of 111 problems solve, and why the rest fail
 ├── demos/
 │   ├── demo_accuracy.py  # checks jump conditions and conservation for two solved problems
+│   ├── demo_riemann_vs_finite_volume.py  # plots the Riemann solution against the finite-volume scheme
 │   └── demo_ryu_jones_2a.py  # solves and plots the Ryu & Jones (1995) 2a shock tube
 ├── gallery/
+│   ├── riemann_vs_finite_volume.png
 │   └── ryu_jones_2a.png
 ├── utests/  # unit tests, one file per src module, mirroring its folder
 │   ├── waves/
