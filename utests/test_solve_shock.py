@@ -35,17 +35,13 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
     def test_fast_shock_from_ryu_jones_2a_left_primitive_state_satisfies_rankine_hugoniot(
         self,
     ) -> None:
-        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-            primitive_state=_LEFT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
         shock_solution = solve_shock.solve_shock(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             pressure_downstream=1.5,
-            initial_relative_speed_guess=magnetosonic_speeds.c_fast,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            wave_direction=mhd_state.WaveDirections.Left,
         )
         jump_residual = rankine_hugoniot.compute_jump_residual(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
@@ -64,17 +60,13 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
     def test_slow_shock_from_ryu_jones_2a_right_primitive_state_satisfies_rankine_hugoniot(
         self,
     ) -> None:
-        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-            primitive_state=_RIGHT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
         shock_solution = solve_shock.solve_shock(
             upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             pressure_downstream=1.3,
-            initial_relative_speed_guess=-magnetosonic_speeds.c_slow,
+            wave_family=mhd_state.WaveFamilies.Slow,
+            wave_direction=mhd_state.WaveDirections.Right,
         )
         jump_residual = rankine_hugoniot.compute_jump_residual(
             upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
@@ -104,17 +96,13 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
         )
         magnetic_field_normal = 0.0
         gamma = 1.4
-        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-            primitive_state=upstream_primitive_state,
-            magnetic_field_normal=magnetic_field_normal,
-            gamma=gamma,
-        )
         shock_solution = solve_shock.solve_shock(
             upstream_primitive_state=upstream_primitive_state,
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             pressure_downstream=2.0,
-            initial_relative_speed_guess=magnetosonic_speeds.c_fast,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            wave_direction=mhd_state.WaveDirections.Left,
         )
         jump_residual = rankine_hugoniot.compute_jump_residual(
             upstream_primitive_state=upstream_primitive_state,
@@ -143,17 +131,13 @@ class TestSolveShock_TransverseFieldDirection(unittest.TestCase):
         """
         A shock, unlike a rotational discontinuity, scales the transverse field but preserves its direction.
         """
-        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-            primitive_state=_LEFT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
         shock_solution = solve_shock.solve_shock(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             pressure_downstream=1.5,
-            initial_relative_speed_guess=magnetosonic_speeds.c_fast,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            wave_direction=mhd_state.WaveDirections.Left,
         )
         self.assertAlmostEqual(
             shock_solution.downstream_primitive_state.magnetic_field_transverse_1 /
@@ -169,17 +153,13 @@ class TestEnsureShockIsPhysical_CrossesOnlyWaveSpeed(unittest.TestCase):
     def _solve_fast_shock(
         self,
     ) -> solve_shock.ShockSolution:
-        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-            primitive_state=_LEFT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
         return solve_shock.solve_shock(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             pressure_downstream=1.5,
-            initial_relative_speed_guess=magnetosonic_speeds.c_fast,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            wave_direction=mhd_state.WaveDirections.Left,
         )
 
     def test_fast_shock_passes_as_fast(

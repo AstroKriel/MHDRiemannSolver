@@ -228,16 +228,11 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
         self,
     ) -> None:
         """A vanishingly weak rarefaction and shock of the same family must coincide."""
-        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-            primitive_state=_LEFT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
         rarefaction_primitive_state = solve_rarefaction.solve_rarefaction(
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure - _WEAK_WAVE_PRESSURE_JUMP,
+            pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure + _WEAK_WAVE_PRESSURE_JUMP,
             wave_family=mhd_state.WaveFamilies.Fast,
             wave_direction=mhd_state.WaveDirections.Left,
         )
@@ -245,8 +240,9 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             upstream_primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
-            pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure - _WEAK_WAVE_PRESSURE_JUMP,
-            initial_relative_speed_guess=magnetosonic_speeds.c_fast,
+            pressure_downstream=_LEFT_PRIMITIVE_STATE.pressure + _WEAK_WAVE_PRESSURE_JUMP,
+            wave_family=mhd_state.WaveFamilies.Fast,
+            wave_direction=mhd_state.WaveDirections.Left,
         )
         self.assertAlmostEqual(
             rarefaction_primitive_state.velocity_normal,
@@ -267,11 +263,6 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
     def test_weak_slow_rarefaction_converges_to_weak_slow_shock(
         self,
     ) -> None:
-        magnetosonic_speeds = mhd_state.compute_magnetosonic_speeds(
-            primitive_state=_RIGHT_PRIMITIVE_STATE,
-            magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
-            gamma=_GAMMA,
-        )
         rarefaction_primitive_state = solve_rarefaction.solve_rarefaction(
             upstream_primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
@@ -285,7 +276,8 @@ class TestSolveRarefaction_WeakWaveLimit(unittest.TestCase):
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
             pressure_downstream=_RIGHT_PRIMITIVE_STATE.pressure + _WEAK_WAVE_PRESSURE_JUMP,
-            initial_relative_speed_guess=-magnetosonic_speeds.c_slow,
+            wave_family=mhd_state.WaveFamilies.Slow,
+            wave_direction=mhd_state.WaveDirections.Right,
         )
         self.assertAlmostEqual(
             rarefaction_primitive_state.velocity_normal,

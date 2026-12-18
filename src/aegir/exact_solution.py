@@ -203,12 +203,13 @@ class _RiemannParams:
         *,
         params_vector: _ParamsVector,
     ) -> Self:
+        """Unpack `params_vector`, whose pressures are stored as logarithms."""
         return cls(
-            left_fast_wave_downstream_pressure=params_vector[0],
+            left_fast_wave_downstream_pressure=float(numpy.exp(params_vector[0])),
             left_rotation_angle=params_vector[1],
-            pressure_star=params_vector[2],
+            pressure_star=float(numpy.exp(params_vector[2])),
             right_rotation_angle=params_vector[3],
-            right_fast_wave_downstream_pressure=params_vector[4],
+            right_fast_wave_downstream_pressure=float(numpy.exp(params_vector[4])),
         )
 
 
@@ -418,7 +419,8 @@ def _solve_wave(
             magnetic_field_normal=magnetic_field_normal,
             gamma=gamma,
             pressure_downstream=pressure_downstream,
-            initial_relative_speed_guess=-wave_direction.sign * c_upstream,
+            wave_family=wave_family,
+            wave_direction=wave_direction,
         )
         return _SolvedWave(
             wave_propagation=WavePropagation(
@@ -496,14 +498,17 @@ def _compute_params_vector(
     *,
     riemann_params: _RiemannParams,
 ) -> _ParamsVector:
-    """Return `riemann_params` flattened to the vector `scipy.optimize.root` operates on."""
+    """
+    Return `riemann_params` flattened to the vector `scipy.optimize.root` operates on. Each pressure is stored
+    as its logarithm so the root-find cannot step to a non-positive pressure.
+    """
     return numpy.array(
         [
-            riemann_params.left_fast_wave_downstream_pressure,
+            numpy.log(riemann_params.left_fast_wave_downstream_pressure),
             riemann_params.left_rotation_angle,
-            riemann_params.pressure_star,
+            numpy.log(riemann_params.pressure_star),
             riemann_params.right_rotation_angle,
-            riemann_params.right_fast_wave_downstream_pressure,
+            numpy.log(riemann_params.right_fast_wave_downstream_pressure),
         ],
     )
 
@@ -698,7 +703,9 @@ def solve_riemann_problem(
             method="hybr",
         )
     except ValueError as error:
-        raise RuntimeError("riemann-problem root-find tried a pressure no rarefaction reaches.") from error
+        raise RuntimeError(
+            "riemann-problem root-find tried a pressure no rarefaction or slow shock reaches.",
+        ) from error
     if not contact_residual_root.success:
         scipy_message = contact_residual_root.message.rstrip(".")
         raise RuntimeError(f"riemann-problem root-find did not converge: {scipy_message}.")
