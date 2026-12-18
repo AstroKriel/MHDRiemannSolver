@@ -57,9 +57,9 @@ snapshot = exact_solution.sample_snapshot(
 )
 ```
 
-To solve your own problem, build a `riemann_types.RiemannProblem` from a left and right `mhd_state.PrimitiveState`, the normal magnetic field, and the adiabatic index; `reference_problems.build_ryu_jones_2a_problem` is a worked example.
+To solve your own problem, build a `riemann_types.RiemannProblem` in the same way as the two shock tubes in [`src/aegir/reference_problems.py`](src/aegir/reference_problems.py).
 
-Every solve targets a relative accuracy of `1e-10` (`mhd_state.SOLUTION_RELATIVE_TOLERANCE`). `RiemannProblem` raises `NotImplementedError` for a zero normal magnetic field, and `solve_riemann_problem` raises `RuntimeError` when it cannot find a solution, or when the one it finds is not physical.
+Solutions are accurate to within a relative error of `1e-10`. When aegir cannot solve a problem, it raises an error: `NotImplementedError` for a zero normal magnetic field, and `RuntimeError` when the root-find asks a wave for a pressure the wave cannot produce, or when the solver finds a fan that is not physical.
 
 ## Running the test suite
 
