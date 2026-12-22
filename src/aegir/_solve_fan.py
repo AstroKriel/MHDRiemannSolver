@@ -32,7 +32,7 @@ from aegir.waves import (
 ## === TYPE ALIASES
 ##
 
-_ParamsVector: TypeAlias = NDArray[Any]
+_ParamVector: TypeAlias = NDArray[Any]
 
 ##
 ## === DATA TYPES
@@ -77,18 +77,18 @@ class RiemannParams:
     right_fast_wave_downstream_pressure: float
 
     @classmethod
-    def from_params_vector(
+    def from_param_vector(
         cls,
         *,
-        params_vector: _ParamsVector,
+        param_vector: _ParamVector,
     ) -> Self:
-        """Unpack `params_vector`, whose pressures are stored as logarithms."""
+        """Unpack `param_vector`, whose pressures are stored as logarithms."""
         return cls(
-            left_fast_wave_downstream_pressure=float(numpy.exp(params_vector[0])),
-            left_rotation_angle=params_vector[1],
-            pressure_star=float(numpy.exp(params_vector[2])),
-            right_rotation_angle=params_vector[3],
-            right_fast_wave_downstream_pressure=float(numpy.exp(params_vector[4])),
+            left_fast_wave_downstream_pressure=float(numpy.exp(param_vector[0])),
+            left_rotation_angle=param_vector[1],
+            pressure_star=float(numpy.exp(param_vector[2])),
+            right_rotation_angle=param_vector[3],
+            right_fast_wave_downstream_pressure=float(numpy.exp(param_vector[4])),
         )
 
 
@@ -197,10 +197,10 @@ def _solve_rotation_discontinuity(
 ##
 
 
-def _compute_params_vector(
+def _compute_param_vector(
     *,
     riemann_params: RiemannParams,
-) -> _ParamsVector:
+) -> _ParamVector:
     """
     Return `riemann_params` flattened to the vector `scipy.optimize.root` operates on. Each pressure is stored
     as its logarithm so the root-find cannot step to a non-positive pressure.
@@ -425,18 +425,18 @@ def solve_from_initial_guess(
     """Root-find the 5 fan parameters from `initial_guess`; raise `RuntimeError` for an unphysical fan."""
 
     def compute_contact_residual_from_vector(
-        params_vector: _ParamsVector,
+        param_vector: _ParamVector,
     ) -> NDArray[Any]:
         return _compute_contact_residual(
             riemann_problem=riemann_problem,
-            riemann_params=RiemannParams.from_params_vector(params_vector=params_vector),
+            riemann_params=RiemannParams.from_param_vector(param_vector=param_vector),
         )
 
     try:
         ## `hybr` is efficient (it reuses its Jacobian between steps); `xtol` sets the accuracy
         contact_residual_root = scipy_root(
             fun=compute_contact_residual_from_vector,
-            x0=_compute_params_vector(riemann_params=initial_guess),
+            x0=_compute_param_vector(riemann_params=initial_guess),
             method="hybr",
             options={"xtol": mhd_state.SOLUTION_RELATIVE_TOLERANCE},
         )
@@ -447,7 +447,7 @@ def solve_from_initial_guess(
     if not contact_residual_root.success:
         scipy_message = contact_residual_root.message.rstrip(".")
         raise RuntimeError(f"riemann-problem root-find did not converge: {scipy_message}.")
-    riemann_params = RiemannParams.from_params_vector(params_vector=contact_residual_root.x)
+    riemann_params = RiemannParams.from_param_vector(param_vector=contact_residual_root.x)
     _ensure_physical_fan(
         riemann_problem=riemann_problem,
         riemann_params=riemann_params,
