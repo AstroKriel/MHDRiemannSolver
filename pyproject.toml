@@ -47,13 +47,13 @@ dev = [
 ]
 demo = [
     "aegir[finite-volume]",
-    "jormi",
     "matplotlib>=3.10.1",
+    "saga",
 ]
 
-## jormi is not on PyPI, so the demos install it from git
+## saga is not on PyPI, so the demos install it from git
 [tool.uv.sources]
-jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "847a297420b2ce670d064404414e8cfc4b1c3613" }
+saga = { git = "https://github.com/AstroKriel/FigureManager.git", rev = "05cb2364319b5acde5e5a995b217a985f77221f5" }
 
 ##
 ## === TEST RUNNER (pytest)
