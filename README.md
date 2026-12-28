@@ -12,7 +12,7 @@ cd MHDRiemannSolver
 uv sync
 ```
 
-To also install what the example needs (matplotlib, [jormi](https://github.com/AstroKriel/PythonHelpers), and numba, which compiles the finite-volume scheme), use:
+To also install what the example needs (matplotlib, [saga](https://github.com/AstroKriel/FigureManager), and numba, which compiles the finite-volume scheme), use:
 
 ```bash
 uv sync --group demo

@@ -17,12 +17,12 @@ import numpy
 from numpy.typing import NDArray
 
 ## personal
-from jormi.ww_plots import (
+from saga import (
     annotate_panel,
+    box_positions,
     manage_figure,
     style_figure,
 )
-from jormi.ww_types import box_positions
 
 ## local
 from aegir import (
