@@ -17,6 +17,9 @@ import numpy
 from numpy.typing import NDArray
 from scipy.optimize import root as scipy_root
 
+## personal (remote)
+from heimdall import layer_errors
+
 ## local
 from aegir import (
     mhd_state,
@@ -414,7 +417,12 @@ def _ensure_physical_fan(
             riemann_params=riemann_params,
         )
     except ValueError as error:
-        raise RuntimeError("riemann-problem root-find converged to an unphysical fan.") from error
+        raise RuntimeError(
+            layer_errors.add_context(
+                context="riemann-problem root-find converged to an unphysical fan.",
+                caused_by=error,
+            ),
+        ) from error
 
 
 def solve_from_initial_guess(
@@ -442,10 +450,14 @@ def solve_from_initial_guess(
         )
     except ValueError as error:
         raise RuntimeError(
-            "riemann-problem root-find tried a pressure no rarefaction or slow shock reaches.",
+            layer_errors.add_context(
+                context="riemann-problem root-find tried a pressure no rarefaction or slow shock reaches.",
+                caused_by=error,
+            ),
         ) from error
     if not contact_residual_root.success:
-        scipy_message = contact_residual_root.message.rstrip(".")
+        ## scipy breaks its longer messages over several lines
+        scipy_message = " ".join(contact_residual_root.message.split()).rstrip(".")
         raise RuntimeError(f"riemann-problem root-find did not converge: {scipy_message}.")
     riemann_params = RiemannParams.from_param_vector(param_vector=contact_residual_root.x)
     _ensure_physical_fan(

@@ -5,12 +5,15 @@
 ##
 
 ## stdlib
+import dataclasses
 import math
 import unittest
 from dataclasses import dataclass
+from unittest import mock
 
 ## third-party
 import numpy
+from scipy import optimize as scipy_optimize
 
 ## local
 from aegir import (
@@ -544,6 +547,84 @@ class TestSolveRiemannProblem_ViaIntermediateProblems(unittest.TestCase):
                         direct_value,
                         places=9,
                     )
+
+
+class TestSolveRiemannProblem_SaysWhyItFailed(unittest.TestCase):
+
+    def test_each_level_adds_its_own_line(
+        self,
+    ) -> None:
+        riemann_problem = riemann_types.RiemannProblem(
+            left_primitive_state=mhd_state.PrimitiveState(
+                density=0.3,
+                velocity_normal=0.0,
+                velocity_transverse_1=-1.0,
+                velocity_transverse_2=0.0,
+                magnetic_field_transverse_1=0.6,
+                magnetic_field_transverse_2=0.0,
+                pressure=3.7,
+            ),
+            right_primitive_state=mhd_state.PrimitiveState(
+                density=0.1,
+                velocity_normal=-3.0,
+                velocity_transverse_1=1.0,
+                velocity_transverse_2=0.0,
+                magnetic_field_transverse_1=-1.4,
+                magnetic_field_transverse_2=0.0,
+                pressure=0.4,
+            ),
+            magnetic_field_normal=1.0,
+            gamma=5.0 / 3.0,
+        )
+        with self.assertRaises(RuntimeError) as raised:
+            exact_solution.solve_riemann_problem(riemann_problem=riemann_problem)
+        message_lines = str(raised.exception).splitlines()
+        self.assertEqual(len(message_lines), 3)
+        self.assertRegex(
+            message_lines[0],
+            r"^riemann-problem solve via intermediate problems failed at problem \d+ of 10\.$",
+        )
+        self.assertRegex(message_lines[1], r"^caused by: riemann-problem root-find tried a pressure")
+        self.assertRegex(
+            message_lines[2],
+            r"^caused by: `pressure_downstream` must lie within reach of a slow shock",
+        )
+
+    def test_unphysical_fan_names_the_waves(
+        self,
+    ) -> None:
+        riemann_params = _solve_fan.solve_from_initial_guess(
+            riemann_problem=_RYU_JONES_2A_PROBLEM,
+            initial_guess=_solve_fan.build_initial_guess(riemann_problem=_RYU_JONES_2A_PROBLEM),
+        )
+        with self.assertRaisesRegex(
+                RuntimeError,
+                r"unphysical fan\.\ncaused by: `contact` must end before `right_slow_wave` begins",
+        ):
+            _solve_fan._ensure_physical_fan(
+                riemann_problem=_RYU_JONES_2A_PROBLEM,
+                riemann_params=dataclasses.replace(
+                    riemann_params,
+                    pressure_star=0.3 * riemann_params.pressure_star,
+                ),
+            )
+
+    def test_scipy_message_stays_on_one_line(
+        self,
+    ) -> None:
+        failed_root = scipy_optimize.OptimizeResult(
+            success=False,
+            message="No progress, as measured by the \n improvement of ten iterations.",
+        )
+        with mock.patch.object(_solve_fan, "scipy_root", return_value=failed_root):
+            with self.assertRaisesRegex(
+                    RuntimeError,
+                    r"did not converge: No progress, as measured by the improvement of ten iterations\.$",
+            ):
+                _solve_fan.solve_from_initial_guess(
+                    riemann_problem=_RYU_JONES_2A_PROBLEM,
+                    initial_guess=_solve_fan.build_initial_guess(riemann_problem=_RYU_JONES_2A_PROBLEM),
+                )
 
 
 class TestSampleSnapshot_ReturnsCorrectRegion(unittest.TestCase):

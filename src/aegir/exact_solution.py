@@ -12,6 +12,9 @@ from typing import Any
 import numpy
 from numpy.typing import NDArray
 
+## personal (remote)
+from heimdall import layer_errors
+
 ## local
 from aegir import (
     _solve_fan,
@@ -141,8 +144,13 @@ def _solve_via_intermediate_problems(
             )
         except RuntimeError as error:
             raise RuntimeError(
-                "riemann-problem solve via intermediate problems failed at problem "
-                f"{problem_index} of {num_problems}.",
+                layer_errors.add_context(
+                    context=(
+                        "riemann-problem solve via intermediate problems failed at problem "
+                        f"{problem_index} of {num_problems}."
+                    ),
+                    caused_by=error,
+                ),
             ) from error
     return riemann_params
 
