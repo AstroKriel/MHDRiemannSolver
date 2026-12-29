@@ -51,7 +51,6 @@ demo = [
     "saga",
 ]
 
-## saga is not on PyPI, so the demos install it from git
 [tool.uv.sources]
 saga = { git = "https://github.com/AstroKriel/FigureManager.git", rev = "05cb2364319b5acde5e5a995b217a985f77221f5" }
 
