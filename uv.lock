@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.12'",
@@ -11,6 +11,7 @@ name = "aegir"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "heimdall" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -36,6 +37,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "heimdall", git = "https://github.com/AstroKriel/TypeValidator.git?rev=0529890c8a3e9e11bc2d26561adabb5c88d61e9d" },
     { name = "numba", marker = "extra == 'finite-volume'", specifier = ">=0.68.1" },
     { name = "numpy", specifier = ">=2.3.2" },
     { name = "scipy", specifier = ">=1.15.2" },
@@ -46,7 +48,7 @@ provides-extras = ["finite-volume"]
 demo = [
     { name = "aegir", extras = ["finite-volume"] },
     { name = "matplotlib", specifier = ">=3.10.1" },
-    { name = "saga", git = "https://github.com/AstroKriel/FigureManager.git?rev=05cb2364319b5acde5e5a995b217a985f77221f5" },
+    { name = "saga", git = "https://github.com/AstroKriel/FigureManager.git?rev=7df55f3f90ce62130ac1bce296d79ccf14789ddd" },
 ]
 dev = [
     { name = "aegir", extras = ["finite-volume"] },
@@ -248,7 +250,7 @@ wheels = [
 [[package]]
 name = "heimdall"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/TypeValidator.git?rev=68c0ead12ef13a93c3d694cc50b9f5a1d51d98b1#68c0ead12ef13a93c3d694cc50b9f5a1d51d98b1" }
+source = { git = "https://github.com/AstroKriel/TypeValidator.git?rev=0529890c8a3e9e11bc2d26561adabb5c88d61e9d#0529890c8a3e9e11bc2d26561adabb5c88d61e9d" }
 
 [package.optional-dependencies]
 arrays = [
@@ -259,7 +261,7 @@ arrays = [
 [[package]]
 name = "huginn"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/TerminalInterface.git?rev=56da50fcf4eb080bac26e5a5e4143a3d4a4b6ee0#56da50fcf4eb080bac26e5a5e4143a3d4a4b6ee0" }
+source = { git = "https://github.com/AstroKriel/TerminalInterface.git?rev=4e86a4d7f95cfe19f1f9a22f551d37b4a241d7f2#4e86a4d7f95cfe19f1f9a22f551d37b4a241d7f2" }
 dependencies = [
     { name = "heimdall" },
     { name = "rich" },
@@ -862,7 +864,7 @@ wheels = [
 [[package]]
 name = "saga"
 version = "0.1.0"
-source = { git = "https://github.com/AstroKriel/FigureManager.git?rev=05cb2364319b5acde5e5a995b217a985f77221f5#05cb2364319b5acde5e5a995b217a985f77221f5" }
+source = { git = "https://github.com/AstroKriel/FigureManager.git?rev=7df55f3f90ce62130ac1bce296d79ccf14789ddd#7df55f3f90ce62130ac1bce296d79ccf14789ddd" }
 dependencies = [
     { name = "cmasher" },
     { name = "cycler" },

@@ -12,6 +12,7 @@ authors = [
 ]
 requires-python = ">=3.11"
 dependencies = [
+    "heimdall",
     "numpy>=2.3.2",
     "scipy>=1.15.2",
 ]
@@ -52,7 +53,8 @@ demo = [
 ]
 
 [tool.uv.sources]
-saga = { git = "https://github.com/AstroKriel/FigureManager.git", rev = "05cb2364319b5acde5e5a995b217a985f77221f5" }
+heimdall = { git = "https://github.com/AstroKriel/TypeValidator.git", rev = "0529890c8a3e9e11bc2d26561adabb5c88d61e9d" }
+saga = { git = "https://github.com/AstroKriel/FigureManager.git", rev = "7df55f3f90ce62130ac1bce296d79ccf14789ddd" }
 
 ##
 ## === TEST RUNNER (pytest)
