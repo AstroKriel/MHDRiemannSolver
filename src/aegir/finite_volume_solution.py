@@ -87,12 +87,7 @@ def _compute_fast_speed(
     ) / density
     c_alfven_normal_squared = magnetic_field_normal**2 / density
     discriminant = (c_sound_squared + c_alfven_squared)**2 - 4.0 * c_sound_squared * c_alfven_normal_squared
-    discriminant_sqrt = math.sqrt(
-        max(
-            discriminant,
-            0.0,
-        ),
-    )
+    discriminant_sqrt = math.sqrt(max(discriminant, 0.0))
     c_fast = math.sqrt(0.5 * (c_sound_squared + c_alfven_squared + discriminant_sqrt))
     return c_fast
 
@@ -392,16 +387,8 @@ def _compute_hll_flux_fields(
         magnetic_field_normal=magnetic_field_normal,
         gamma=gamma,
     )
-    slowest_speed = min(
-        left_primitive_fields[1] - left_c_fast,
-        right_primitive_fields[1] - right_c_fast,
-        0.0,
-    )
-    fastest_speed = max(
-        left_primitive_fields[1] + left_c_fast,
-        right_primitive_fields[1] + right_c_fast,
-        0.0,
-    )
+    slowest_speed = min(left_primitive_fields[1] - left_c_fast, right_primitive_fields[1] - right_c_fast, 0.0)
+    fastest_speed = max(left_primitive_fields[1] + left_c_fast, right_primitive_fields[1] + right_c_fast, 0.0)
     mass_flux = _combine_hll_field(
         left_flux=left_flux,
         right_flux=right_flux,
@@ -744,10 +731,7 @@ def evolve_snapshot(
             raise RuntimeError(
                 f"finite-volume update produced a non-positive density or pressure by time {current_time}.",
             )
-        time_step = min(
-            _COURANT_NUMBER * cell_width / fastest_signal_speed,
-            time - current_time,
-        )
+        time_step = min(_COURANT_NUMBER * cell_width / fastest_signal_speed, time - current_time)
         _advance_stage(
             source_cells=conserved_cells,
             base_cells=conserved_cells,

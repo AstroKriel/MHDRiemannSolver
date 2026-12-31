@@ -202,10 +202,8 @@ def _compute_conservation_residual(
     """
     named_waves = riemann_solution.list_named_waves()
     max_wave_speed = max(
-        max(
-            abs(wave.wave_propagation.head_speed),
-            abs(wave.wave_propagation.tail_speed),
-        ) for _, wave in named_waves
+        max(abs(wave.wave_propagation.head_speed), abs(wave.wave_propagation.tail_speed))
+        for _, wave in named_waves
     )
     domain_edge = (max_wave_speed + 1.0) * _SAMPLE_TIME
     left_conserved_vector = _compute_conserved_vector(
@@ -468,11 +466,7 @@ class TestSolveRiemannProblem_BrioWu(unittest.TestCase):
         riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_BRIO_WU_PROBLEM)
         for wave_name, wave in riemann_solution.list_named_waves():
             with self.subTest(wave_name=wave_name):
-                self.assertAlmostEqual(
-                    wave.primitive_state.magnetic_field_transverse_2,
-                    0.0,
-                    places=9,
-                )
+                self.assertAlmostEqual(wave.primitive_state.magnetic_field_transverse_2, 0.0, places=9)
 
 
 class TestSolveRiemannProblem_MeetsAccuracyTarget(unittest.TestCase):
@@ -516,10 +510,7 @@ class TestSolveRiemannProblem_MeetsAccuracyTarget(unittest.TestCase):
                 riemann_solution=riemann_solution,
             )
             with self.subTest(problem_name=problem_name):
-                self.assertLess(
-                    conservation_residual,
-                    mhd_state.SOLUTION_RELATIVE_TOLERANCE,
-                )
+                self.assertLess(conservation_residual, mhd_state.SOLUTION_RELATIVE_TOLERANCE)
 
 
 class TestSolveRiemannProblem_ViaIntermediateProblems(unittest.TestCase):
@@ -653,11 +644,7 @@ class TestSampleSnapshot_ReturnsCorrectRegion(unittest.TestCase):
             discontinuity_position=discontinuity_position,
         )
         for expected_region, got_primitive_state in zip(expected_regions, snapshot):
-            self.assertAlmostEqual(
-                got_primitive_state.density,
-                expected_region.density,
-                places=8,
-            )
+            self.assertAlmostEqual(got_primitive_state.density, expected_region.density, places=8)
 
 
 class TestSampleSnapshot_RejectsInvalidInputs(unittest.TestCase):
@@ -700,11 +687,7 @@ class TestSampleSnapshot_RarefactionFans(unittest.TestCase):
         wave_propagation = riemann_solution.left_fast_wave.wave_propagation
         self.assertEqual(wave_propagation.wave_type, riemann_types.WaveTypes.Rarefaction)
         time = 0.2
-        positions = time * numpy.linspace(
-            wave_propagation.head_speed,
-            wave_propagation.tail_speed,
-            9,
-        )[:-1]
+        positions = time * numpy.linspace(wave_propagation.head_speed, wave_propagation.tail_speed, 9)[:-1]
         snapshot = exact_solution.sample_snapshot(
             riemann_solution=riemann_solution,
             positions=positions,

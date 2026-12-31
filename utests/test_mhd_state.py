@@ -40,14 +40,8 @@ class TestWaveSpeeds_Ordering(unittest.TestCase):
             primitive_state=_LEFT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
         )
-        self.assertLessEqual(
-            magnetosonic_speeds.c_slow,
-            c_alfven + _SPEED_ORDERING_SLACK,
-        )
-        self.assertLessEqual(
-            c_alfven,
-            magnetosonic_speeds.c_fast + _SPEED_ORDERING_SLACK,
-        )
+        self.assertLessEqual(magnetosonic_speeds.c_slow, c_alfven + _SPEED_ORDERING_SLACK)
+        self.assertLessEqual(c_alfven, magnetosonic_speeds.c_fast + _SPEED_ORDERING_SLACK)
 
     def test_slow_below_alfven_below_fast_for_ryu_jones_2a_right_primitive_state(
         self,
@@ -61,14 +55,8 @@ class TestWaveSpeeds_Ordering(unittest.TestCase):
             primitive_state=_RIGHT_PRIMITIVE_STATE,
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
         )
-        self.assertLessEqual(
-            magnetosonic_speeds.c_slow,
-            c_alfven + _SPEED_ORDERING_SLACK,
-        )
-        self.assertLessEqual(
-            c_alfven,
-            magnetosonic_speeds.c_fast + _SPEED_ORDERING_SLACK,
-        )
+        self.assertLessEqual(magnetosonic_speeds.c_slow, c_alfven + _SPEED_ORDERING_SLACK)
+        self.assertLessEqual(c_alfven, magnetosonic_speeds.c_fast + _SPEED_ORDERING_SLACK)
 
 
 class TestWaveSpeeds_HydroLimit(unittest.TestCase):
@@ -94,16 +82,8 @@ class TestWaveSpeeds_HydroLimit(unittest.TestCase):
             primitive_state=primitive_state,
             gamma=_GAMMA,
         )
-        self.assertAlmostEqual(
-            magnetosonic_speeds.c_fast,
-            c_sound,
-            places=12,
-        )
-        self.assertAlmostEqual(
-            magnetosonic_speeds.c_slow,
-            0.0,
-            places=12,
-        )
+        self.assertAlmostEqual(magnetosonic_speeds.c_fast, c_sound, places=12)
+        self.assertAlmostEqual(magnetosonic_speeds.c_slow, 0.0, places=12)
 
 
 class TestConservedPrimitive_RoundTrip(unittest.TestCase):
@@ -121,11 +101,7 @@ class TestConservedPrimitive_RoundTrip(unittest.TestCase):
             magnetic_field_normal=_MAGNETIC_FIELD_NORMAL,
             gamma=_GAMMA,
         )
-        self.assertAlmostEqual(
-            recovered_primitive_state.density,
-            _LEFT_PRIMITIVE_STATE.density,
-            places=12,
-        )
+        self.assertAlmostEqual(recovered_primitive_state.density, _LEFT_PRIMITIVE_STATE.density, places=12)
         self.assertAlmostEqual(
             recovered_primitive_state.velocity_normal,
             _LEFT_PRIMITIVE_STATE.velocity_normal,
@@ -151,11 +127,7 @@ class TestConservedPrimitive_RoundTrip(unittest.TestCase):
             _LEFT_PRIMITIVE_STATE.magnetic_field_transverse_2,
             places=12,
         )
-        self.assertAlmostEqual(
-            recovered_primitive_state.pressure,
-            _LEFT_PRIMITIVE_STATE.pressure,
-            places=12,
-        )
+        self.assertAlmostEqual(recovered_primitive_state.pressure, _LEFT_PRIMITIVE_STATE.pressure, places=12)
 
 
 ##

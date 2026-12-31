@@ -59,11 +59,7 @@ class TestRotationalDiscontinuity_JumpConditions(unittest.TestCase):
                         shock_speed=_LEFT_PRIMITIVE_STATE.velocity_normal + wave_direction.sign * c_alfven,
                     )
                     for component in jump_residual:
-                        self.assertAlmostEqual(
-                            float(component),
-                            0.0,
-                            places=10,
-                        )
+                        self.assertAlmostEqual(float(component), 0.0, places=10)
 
     def test_rotation_preserves_density_pressure_and_normal_velocity(
         self,
@@ -74,21 +70,13 @@ class TestRotationalDiscontinuity_JumpConditions(unittest.TestCase):
             angle=1.1,
             wave_direction=mhd_state.WaveDirections.Right,
         )
-        self.assertAlmostEqual(
-            downstream_primitive_state.density,
-            _LEFT_PRIMITIVE_STATE.density,
-            places=12,
-        )
+        self.assertAlmostEqual(downstream_primitive_state.density, _LEFT_PRIMITIVE_STATE.density, places=12)
         self.assertAlmostEqual(
             downstream_primitive_state.velocity_normal,
             _LEFT_PRIMITIVE_STATE.velocity_normal,
             places=12,
         )
-        self.assertAlmostEqual(
-            downstream_primitive_state.pressure,
-            _LEFT_PRIMITIVE_STATE.pressure,
-            places=12,
-        )
+        self.assertAlmostEqual(downstream_primitive_state.pressure, _LEFT_PRIMITIVE_STATE.pressure, places=12)
         self.assertAlmostEqual(
             downstream_primitive_state.magnetic_field_transverse_magnitude,
             _LEFT_PRIMITIVE_STATE.magnetic_field_transverse_magnitude,

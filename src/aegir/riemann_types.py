@@ -232,10 +232,8 @@ def _ensure_ordered_waves(
     """Raise `ValueError` unless each wave has `head_speed <= tail_speed` and ends before the next begins."""
     named_waves = riemann_solution.list_named_waves()
     max_wave_speed = max(
-        max(
-            abs(wave.wave_propagation.head_speed),
-            abs(wave.wave_propagation.tail_speed),
-        ) for _, wave in named_waves
+        max(abs(wave.wave_propagation.head_speed), abs(wave.wave_propagation.tail_speed))
+        for _, wave in named_waves
     )
     speed_tolerance = mhd_state.SPEED_COMPARISON_TOLERANCE * max_wave_speed
     for wave_name, wave in named_waves:
