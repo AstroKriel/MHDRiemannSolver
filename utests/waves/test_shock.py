@@ -51,11 +51,7 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
             shock_speed=shock_solution.shock_speed,
         )
         for component in jump_residual:
-            self.assertAlmostEqual(
-                float(component),
-                0.0,
-                places=8,
-            )
+            self.assertAlmostEqual(float(component), 0.0, places=8)
 
     def test_slow_shock_from_ryu_jones_2a_right_primitive_state_satisfies_rankine_hugoniot(
         self,
@@ -76,11 +72,7 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
             shock_speed=shock_solution.shock_speed,
         )
         for component in jump_residual:
-            self.assertAlmostEqual(
-                float(component),
-                0.0,
-                places=8,
-            )
+            self.assertAlmostEqual(float(component), 0.0, places=8)
 
     def test_hydro_limit_satisfies_rankine_hugoniot(
         self,
@@ -112,11 +104,7 @@ class TestSolveShock_JumpConditions(unittest.TestCase):
             shock_speed=shock_solution.shock_speed,
         )
         for component in jump_residual:
-            self.assertAlmostEqual(
-                float(component),
-                0.0,
-                places=8,
-            )
+            self.assertAlmostEqual(float(component), 0.0, places=8)
         self.assertGreater(
             shock_solution.downstream_primitive_state.density,
             upstream_primitive_state.density,

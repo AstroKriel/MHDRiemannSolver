@@ -212,12 +212,7 @@ def _sample_rarefaction_fans(
                 wave_direction=magnetosonic_wave.wave_direction,
                 self_similar_speeds=self_similar_speeds[fan_indices],
             )
-            fan_primitive_states.update(
-                zip(
-                    fan_indices.tolist(),
-                    sampled_primitive_states,
-                ),
-            )
+            fan_primitive_states.update(zip(fan_indices.tolist(), sampled_primitive_states))
     return fan_primitive_states
 
 

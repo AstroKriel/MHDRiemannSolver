@@ -42,12 +42,7 @@ class TestJumpResidual_KnownDiscontinuities(unittest.TestCase):
                 gamma=_GAMMA,
                 shock_speed=shock_speed,
             )
-            self.assertTrue(
-                numpy.allclose(
-                    jump_residual,
-                    0.0,
-                ),
-            )
+            self.assertTrue(numpy.allclose(jump_residual, 0.0))
 
     def test_contact_moving_with_the_flow_gives_zero_residual(
         self,
@@ -63,12 +58,7 @@ class TestJumpResidual_KnownDiscontinuities(unittest.TestCase):
             gamma=_GAMMA,
             shock_speed=_LEFT_PRIMITIVE_STATE.velocity_normal,
         )
-        self.assertTrue(
-            numpy.allclose(
-                jump_residual,
-                0.0,
-            ),
-        )
+        self.assertTrue(numpy.allclose(jump_residual, 0.0))
 
     def test_contact_moving_faster_than_the_flow_gives_nonzero_residual(
         self,
@@ -84,12 +74,7 @@ class TestJumpResidual_KnownDiscontinuities(unittest.TestCase):
             gamma=_GAMMA,
             shock_speed=_LEFT_PRIMITIVE_STATE.velocity_normal + 1.0,
         )
-        self.assertFalse(
-            numpy.allclose(
-                jump_residual,
-                0.0,
-            ),
-        )
+        self.assertFalse(numpy.allclose(jump_residual, 0.0))
 
 
 ##

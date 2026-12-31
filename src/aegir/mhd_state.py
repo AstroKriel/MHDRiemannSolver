@@ -72,12 +72,7 @@ class PrimitiveState:
     def magnetic_field_transverse_magnitude(
         self,
     ) -> float:
-        return float(
-            numpy.hypot(
-                self.magnetic_field_transverse_1,
-                self.magnetic_field_transverse_2,
-            ),
-        )
+        return float(numpy.hypot(self.magnetic_field_transverse_1, self.magnetic_field_transverse_2))
 
 
 @dataclass(frozen=True)
@@ -139,19 +134,9 @@ def compute_magnetosonic_speeds(
     ) / primitive_state.density
     c_alfven_normal_squared = magnetic_field_normal**2 / primitive_state.density
     discriminant = (c_sound_squared + c_alfven_squared)**2 - 4.0 * c_sound_squared * c_alfven_normal_squared
-    discriminant_sqrt = numpy.sqrt(
-        max(
-            discriminant,
-            0.0,
-        ),
-    )
+    discriminant_sqrt = numpy.sqrt(max(discriminant, 0.0))
     c_fast = numpy.sqrt(0.5 * (c_sound_squared + c_alfven_squared + discriminant_sqrt))
-    c_slow = numpy.sqrt(
-        max(
-            0.5 * (c_sound_squared + c_alfven_squared - discriminant_sqrt),
-            0.0,
-        ),
-    )
+    c_slow = numpy.sqrt(max(0.5 * (c_sound_squared + c_alfven_squared - discriminant_sqrt), 0.0))
     return MagnetosonicSpeeds(
         c_fast=float(c_fast),
         c_slow=float(c_slow),

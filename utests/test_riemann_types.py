@@ -29,23 +29,14 @@ class TestRiemannProblem_RejectsInvalidInputs(unittest.TestCase):
         self,
     ) -> None:
         with self.assertRaises(ValueError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                gamma=1.0,
-            )
+            dataclasses.replace(_RYU_JONES_2A_PROBLEM, gamma=1.0)
 
     def test_non_positive_density_raises(
         self,
     ) -> None:
-        left_primitive_state = dataclasses.replace(
-            _RYU_JONES_2A_PROBLEM.left_primitive_state,
-            density=0.0,
-        )
+        left_primitive_state = dataclasses.replace(_RYU_JONES_2A_PROBLEM.left_primitive_state, density=0.0)
         with self.assertRaises(ValueError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                left_primitive_state=left_primitive_state,
-            )
+            dataclasses.replace(_RYU_JONES_2A_PROBLEM, left_primitive_state=left_primitive_state)
 
     def test_non_positive_pressure_raises(
         self,
@@ -55,10 +46,7 @@ class TestRiemannProblem_RejectsInvalidInputs(unittest.TestCase):
             pressure=-1.0,
         )
         with self.assertRaises(ValueError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                right_primitive_state=right_primitive_state,
-            )
+            dataclasses.replace(_RYU_JONES_2A_PROBLEM, right_primitive_state=right_primitive_state)
 
     def test_non_finite_state_field_raises(
         self,
@@ -68,19 +56,13 @@ class TestRiemannProblem_RejectsInvalidInputs(unittest.TestCase):
             velocity_transverse_1=math.nan,
         )
         with self.assertRaises(ValueError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                left_primitive_state=left_primitive_state,
-            )
+            dataclasses.replace(_RYU_JONES_2A_PROBLEM, left_primitive_state=left_primitive_state)
 
     def test_non_finite_magnetic_field_normal_raises(
         self,
     ) -> None:
         with self.assertRaises(ValueError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                magnetic_field_normal=math.inf,
-            )
+            dataclasses.replace(_RYU_JONES_2A_PROBLEM, magnetic_field_normal=math.inf)
 
 
 class TestRiemannProblem_RejectsUnsupportedFans(unittest.TestCase):
@@ -89,10 +71,7 @@ class TestRiemannProblem_RejectsUnsupportedFans(unittest.TestCase):
         self,
     ) -> None:
         with self.assertRaises(NotImplementedError):
-            dataclasses.replace(
-                _RYU_JONES_2A_PROBLEM,
-                magnetic_field_normal=0.0,
-            )
+            dataclasses.replace(_RYU_JONES_2A_PROBLEM, magnetic_field_normal=0.0)
 
 
 class TestRiemannSolution_RejectsInvalidFans(unittest.TestCase):
@@ -102,10 +81,7 @@ class TestRiemannSolution_RejectsInvalidFans(unittest.TestCase):
     ) -> None:
         riemann_solution = exact_solution.solve_riemann_problem(riemann_problem=_RYU_JONES_2A_PROBLEM)
         with self.assertRaises(ValueError):
-            dataclasses.replace(
-                riemann_solution,
-                left_fast_wave=riemann_solution.right_fast_wave,
-            )
+            dataclasses.replace(riemann_solution, left_fast_wave=riemann_solution.right_fast_wave)
 
 
 class TestRiemannSolution_ListMagnetosonicWaves(unittest.TestCase):

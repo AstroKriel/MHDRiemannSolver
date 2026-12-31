@@ -40,11 +40,7 @@ class TestBuildRyuJones2aProblem_MatchesTable2A(unittest.TestCase):
             (_TABLE_2A_RIGHT_ROW, riemann_problem.right_primitive_state),
         ]:
             for expected_value, got_value in zip(expected_row, dataclasses.astuple(primitive_state)):
-                self.assertAlmostEqual(
-                    got_value,
-                    expected_value,
-                    places=4,
-                )
+                self.assertAlmostEqual(got_value, expected_value, places=4)
 
     def test_magnetic_field_normal_and_gamma_match_paper(
         self,

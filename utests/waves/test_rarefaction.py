@@ -166,10 +166,7 @@ class TestPrimitiveEigenvector_SolvesEigenproblem(unittest.TestCase):
                         wave_direction.sign * magnetosonic_speeds.get_speed(wave_family=wave_family)
                     )
                     residual = flux_jacobian @ eigenvector - eigenvalue * eigenvector
-                    self.assertLess(
-                        float(numpy.linalg.norm(residual) / numpy.linalg.norm(eigenvector)),
-                        1e-6,
-                    )
+                    self.assertLess(float(numpy.linalg.norm(residual) / numpy.linalg.norm(eigenvector)), 1e-6)
 
     def test_ryu_jones_2a_left_primitive_state(
         self,
