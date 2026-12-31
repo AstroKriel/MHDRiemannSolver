@@ -22,10 +22,7 @@ from scipy.optimize import root as scipy_root
 from heimdall import layer_errors
 
 ## local
-from aegir import (
-    mhd_state,
-    riemann_types,
-)
+from aegir import mhd_state, riemann_types
 from aegir.waves import (
     rarefaction,
     rotational_discontinuity,

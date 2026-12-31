@@ -199,8 +199,8 @@ def _sample_rarefaction_fans(
     for magnetosonic_wave in riemann_solution.list_magnetosonic_waves():
         wave_propagation = magnetosonic_wave.wave.wave_propagation
         fan_indices = numpy.flatnonzero(
-            (self_similar_speeds >= wave_propagation.head_speed) &
-            (self_similar_speeds < wave_propagation.tail_speed),
+            (self_similar_speeds >= wave_propagation.head_speed)
+            & (self_similar_speeds < wave_propagation.tail_speed),
         )
         if (wave_propagation.wave_type == riemann_types.WaveTypes.Rarefaction) and (fan_indices.size > 0):
             sampled_primitive_states = rarefaction.sample_rarefaction(

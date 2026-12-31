@@ -38,8 +38,8 @@ class TestRotationalDiscontinuity_JumpConditions(unittest.TestCase):
         for wave_direction in mhd_state.WaveDirections:
             for magnetic_field_normal in (_MAGNETIC_FIELD_NORMAL, -_MAGNETIC_FIELD_NORMAL):
                 with self.subTest(
-                        wave_direction=wave_direction,
-                        magnetic_field_normal=magnetic_field_normal,
+                    wave_direction=wave_direction,
+                    magnetic_field_normal=magnetic_field_normal,
                 ):
                     downstream_primitive_state = rotational_discontinuity.apply_rotation(
                         upstream_primitive_state=_LEFT_PRIMITIVE_STATE,

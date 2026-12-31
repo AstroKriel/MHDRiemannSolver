@@ -11,14 +11,8 @@ import unittest
 import numpy
 
 ## local
-from aegir import (
-    mhd_state,
-    reference_problems,
-)
-from aegir.waves import (
-    rarefaction,
-    shock,
-)
+from aegir import mhd_state, reference_problems
+from aegir.waves import rarefaction, shock
 
 ##
 ## === CONSTANTS
@@ -154,8 +148,8 @@ class TestPrimitiveEigenvector_SolvesEigenproblem(unittest.TestCase):
         for wave_family in mhd_state.WaveFamilies:
             for wave_direction in mhd_state.WaveDirections:
                 with self.subTest(
-                        wave_family=wave_family,
-                        wave_direction=wave_direction,
+                    wave_family=wave_family,
+                    wave_direction=wave_direction,
                 ):
                     eigenvector = rarefaction.compute_primitive_eigenvector(
                         primitive_state=primitive_state,
