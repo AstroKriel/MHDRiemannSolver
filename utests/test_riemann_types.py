@@ -10,10 +10,7 @@ import math
 import unittest
 
 ## local
-from aegir import (
-    exact_solution,
-    reference_problems,
-)
+from aegir import exact_solution, reference_problems
 
 ##
 ## === CONSTANTS

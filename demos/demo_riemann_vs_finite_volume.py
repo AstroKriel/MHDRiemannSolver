@@ -14,6 +14,7 @@ from typing import Any
 
 ## third-party
 import numpy
+
 from numpy.typing import NDArray
 
 ## personal
@@ -290,9 +291,7 @@ def plot_shock_tube(
         num_panel_cols=2,
         panel_aspect_ratio=3.0 / 2.0,
         panel_row_gap_pt=5.0,
-        figure_layout=style_figure.FigureLayout(
-            figure_width=style_figure.FigureWidth(width_fraction=0.85),
-        ),
+        figure_layout=style_figure.FigureLayout(figure_width=style_figure.FigureWidth(width_fraction=0.85)),
         share_x_axis=True,
     )
     plot_shock_tube_profiles(

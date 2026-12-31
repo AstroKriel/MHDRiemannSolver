@@ -6,6 +6,7 @@
 
 ## stdlib
 import math
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import (
@@ -16,6 +17,7 @@ from typing import (
 
 ## third-party
 import numpy
+
 from numpy.typing import NDArray
 from scipy.integrate import solve_ivp as scipy_solve_ivp
 from scipy.optimize import root_scalar as scipy_root_scalar

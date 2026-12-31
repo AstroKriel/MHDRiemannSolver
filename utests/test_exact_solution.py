@@ -8,11 +8,13 @@
 import dataclasses
 import math
 import unittest
+
 from dataclasses import dataclass
 from unittest import mock
 
 ## third-party
 import numpy
+
 from scipy import optimize as scipy_optimize
 
 ## local
@@ -494,8 +496,8 @@ class TestSolveRiemannProblem_MeetsAccuracyTarget(unittest.TestCase):
                         shock_speed=wave.wave_propagation.head_speed,
                     )
                     with self.subTest(
-                            problem_name=problem_name,
-                            wave_name=wave_name,
+                        problem_name=problem_name,
+                        wave_name=wave_name,
                     ):
                         self.assertLess(
                             numpy.max(numpy.abs(jump_residual)),
@@ -534,13 +536,13 @@ class TestSolveRiemannProblem_ViaIntermediateProblems(unittest.TestCase):
             riemann_params=intermediate_riemann_params,
         )
         for (wave_name, direct_wave), (_, intermediate_wave) in zip(
-                direct_riemann_solution.list_named_waves(),
-                intermediate_riemann_solution.list_named_waves(),
+            direct_riemann_solution.list_named_waves(),
+            intermediate_riemann_solution.list_named_waves(),
         ):
             for field_name, direct_value in vars(direct_wave.primitive_state).items():
                 with self.subTest(
-                        wave_name=wave_name,
-                        field_name=field_name,
+                    wave_name=wave_name,
+                    field_name=field_name,
                 ):
                     self.assertAlmostEqual(
                         getattr(intermediate_wave.primitive_state, field_name),
@@ -598,8 +600,8 @@ class TestSolveRiemannProblem_SaysWhyItFailed(unittest.TestCase):
             initial_guess=_solve_fan.build_initial_guess(riemann_problem=_RYU_JONES_2A_PROBLEM),
         )
         with self.assertRaisesRegex(
-                RuntimeError,
-                r"unphysical fan\.\ncaused by: `contact` must end before `right_slow_wave` begins",
+            RuntimeError,
+            r"unphysical fan\.\ncaused by: `contact` must end before `right_slow_wave` begins",
         ):
             _solve_fan._ensure_physical_fan(
                 riemann_problem=_RYU_JONES_2A_PROBLEM,
@@ -618,8 +620,8 @@ class TestSolveRiemannProblem_SaysWhyItFailed(unittest.TestCase):
         )
         with mock.patch.object(_solve_fan, "scipy_root", return_value=failed_root):
             with self.assertRaisesRegex(
-                    RuntimeError,
-                    r"did not converge: No progress, as measured by the improvement of ten iterations\.$",
+                RuntimeError,
+                r"did not converge: No progress, as measured by the improvement of ten iterations\.$",
             ):
                 _solve_fan.solve_from_initial_guess(
                     riemann_problem=_RYU_JONES_2A_PROBLEM,

@@ -11,6 +11,7 @@ from typing import Any, TypeAlias
 
 ## third-party
 import numpy
+
 from numpy.typing import NDArray
 
 ##

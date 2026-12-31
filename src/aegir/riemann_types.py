@@ -6,14 +6,12 @@
 
 ## stdlib
 import dataclasses
+
 from dataclasses import dataclass
 from enum import Enum
 
 ## local
-from aegir import (
-    mhd_state,
-    validate_inputs,
-)
+from aegir import mhd_state, validate_inputs
 from aegir.waves import shock
 
 ##
