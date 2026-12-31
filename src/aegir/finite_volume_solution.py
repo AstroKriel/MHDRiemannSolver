@@ -14,7 +14,11 @@ import numpy
 from numpy.typing import NDArray
 
 ## local
-from aegir import mhd_state, riemann_types, validate_inputs
+from aegir import (
+    mhd_state,
+    riemann_types,
+    validate_inputs,
+)
 
 ##
 ## === CONSTANTS

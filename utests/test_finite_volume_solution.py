@@ -13,7 +13,12 @@ import numpy
 from numpy.typing import NDArray
 
 ## local
-from aegir import exact_solution, finite_volume_solution, mhd_state, reference_problems
+from aegir import (
+    exact_solution,
+    finite_volume_solution,
+    mhd_state,
+    reference_problems,
+)
 
 ##
 ## === CONSTANTS
