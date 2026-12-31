@@ -14,6 +14,7 @@ from typing import (
 
 ## third-party
 import numpy
+
 from numpy.typing import NDArray
 from scipy.optimize import root as scipy_root
 

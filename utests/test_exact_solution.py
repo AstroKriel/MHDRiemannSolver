@@ -8,11 +8,13 @@
 import dataclasses
 import math
 import unittest
+
 from dataclasses import dataclass
 from unittest import mock
 
 ## third-party
 import numpy
+
 from scipy import optimize as scipy_optimize
 
 ## local
